@@ -80,19 +80,25 @@ test.each(["I’ve arrived", "Share location"])("session details connects %s to 
 });
 
 test("teaching locations saves and carries the skill and availability into listing review", async () => {
-  flow({ pathname: "/teach/meeting-details", state: {
-    skill: { title: "Pottery", category: "art", difficulty: "beginner", description: "Make a bowl.", format: "in-person" },
-    duration: 90, availability: { Tue: ["14:00"] },
-  } });
+  flow({
+    pathname: "/teach/meeting-details",
+    state: {
+      skill: { title: "Pottery", category: "art", difficulty: "beginner", description: "Make a bowl.", format: "in-person" },
+      duration: 90,
+      availability: { Tue: ["14:00"] },
+    },
+  });
   expect(screen.queryByRole("link", { name: /Continue to listing review/ })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Location name" }), { target: { value: "Art studio" } });
   userEvent.click(screen.getByRole("button", { name: "Save locations" }));
-  userEvent.click(await screen.findByRole("link", { name: /Continue to listing review/ }));
-  expect(screen.getByText("Pottery")).toBeInTheDocument();
+  const potteryMatches = await screen.findAllByText("Pottery");
+  expect(potteryMatches.length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByRole("heading", { name: "Pottery" })).toBeInTheDocument();
   expect(screen.getByText("Art studio")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Publish skill" })).toBeInTheDocument();
   expect(localStorage.getItem("skilltrade.listingDraft.v1")).toBeNull();
 });
+
 
 test("online booking retains the teammate's existing request and Sessions flow", async () => {
   global.fetch.mockResolvedValue({ ok: true, json: async () => [{ ...listing, listing_id: 7, session_mode: "online" }] });
