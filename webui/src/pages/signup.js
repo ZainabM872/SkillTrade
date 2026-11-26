@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/signup.css";
 
 export default function Signup() {
@@ -75,58 +75,6 @@ export default function Signup() {
 
       setSuccess("Account created! Welcome to SkillTrade.");
       navigate("/homepage", { state: { user: data.user } });
-    } catch {
-      setError("Network error while creating your account. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-  
-  async function handleSubmit(event) {
-    event.preventDefault();
-    setError("");
-    setSuccess("");
-
-    if (formData.password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      setError("Your passwords do not match.");
-      return;
-    }
-
-    if (!formData.agreedToGuidelines) {
-      setError("Please agree to the Community Guidelines.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          "X-SkillTrade-Request": "1",
-        },
-        body: JSON.stringify({
-          fullName: formData.fullName.trim(),
-          email: formData.email.trim().toLowerCase(),
-          password: formData.password,
-          agreedToGuidelines: formData.agreedToGuidelines,
-        }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        setError(data.error || "Could not create your account.");
-        return;
-      }
-
-      setSuccess("Account created! Welcome to SkillTrade.");
     } catch {
       setError("Network error while creating your account. Please try again.");
     } finally {
@@ -237,16 +185,12 @@ export default function Signup() {
                   I agree to the
                 </label>
 
-                <a
+                <Link
                   className="community-guidelines-link"
-                  href="/community-guidelines"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    alert("Community Guidelines page is not connected yet.");
-                  }}
+                  to="/guidelines"
                 >
                   Community Guidelines ↗
-                </a>
+                </Link>
               </div>
 
               {error && (
@@ -274,7 +218,7 @@ export default function Signup() {
 
             <p className="login-link">
               Already a member?{" "}
-              <a href="/login">Log in</a>
+              <Link to="/login">Log in</Link>
             </p>
           </div>
         </div>
