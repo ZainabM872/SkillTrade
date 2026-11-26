@@ -1,6 +1,13 @@
+main {
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
 /* ---- customized button ---- */
-.notifs-box,
-.profile-box,
 .box-3,
 .section-5,
 .teach-button {
@@ -10,8 +17,6 @@
   appearance: none;
 }
 
-.notifs-box:focus-visible,
-.profile-box:focus-visible,
 .box-3:focus-visible,
 .section-5:focus-visible,
 .teach-button:focus-visible {
