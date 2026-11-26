@@ -12,10 +12,26 @@
   padding: 0 max(24px, calc((100% - 1000px) / 2));
   background: #f7f8fc;
   border-bottom: 1px solid var(--nav-border);
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
 }
 
 /* Links: each one sits in a fixed-width slot, so they line up like the design */
+
+.skill-text {
+  font-size: large;
+  color: #101828;
+}
+
+.trade-text {
+  color: #6657e8;
+  font-weight: bold;
+  font-size: large;
+}
 
 .navItem {
   display: flex;
@@ -55,7 +71,7 @@
 
 /* Underline under the current page's label */
 .navActive .navLabel::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   right: 0;

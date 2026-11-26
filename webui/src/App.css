@@ -1,6 +1,11 @@
-/* global/shared */
-body {
+/* body {
   margin: 0;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
 }
 
 main {
@@ -8,7 +13,6 @@ main {
   min-height: 100vh;
 }
 
-/* banner */
 .banner {
   display: flex;
   align-items: center;
@@ -33,7 +37,6 @@ main {
   font-weight: bold;
 }
 
-/* top banner navigation links */
 .nav {
   display: flex;
   gap: 40px;
@@ -98,7 +101,6 @@ main {
   background-size: contain;
 }
 
-/* notifications (button) */
 .notifs-box {
   box-sizing: border-box;
   display: flex;
@@ -123,7 +125,6 @@ main {
   background-size: contain;
 }
 
-/* profile (button) */
 .profile-box {
   box-sizing: border-box;
   display: flex;
@@ -171,4 +172,4 @@ main {
     gap: 20px;
     overflow-x: auto;
   }
-}
+} */
