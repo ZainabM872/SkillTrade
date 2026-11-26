@@ -3,3 +3,4 @@ webui/build/
 webui/coverage/
 .DS_Store
 secrets/
+skilltrade_azure_backup.dump
