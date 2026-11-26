@@ -234,20 +234,32 @@ async function createListing(req, res) {
       );
     }
 
-    // Save recurring weekly availability.
-    for (const [day, times] of Object.entries(availability)) {
+    // Save recurring weekly availability intervals.
+    for (const [day, intervals] of Object.entries(availability)) {
       const dayNumber = DAY_NUMBERS[day];
 
-      if (dayNumber === undefined || !Array.isArray(times)) {
+      if (dayNumber === undefined || !Array.isArray(intervals)) {
         throw new Error('Invalid availability information.');
       }
 
-      for (const time of times) {
+      for (const interval of intervals) {
+        const { start_time, end_time } = interval ?? {};
+
+        if (
+          typeof start_time !== 'string' ||
+          typeof end_time !== 'string' ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(end_time) ||
+          start_time >= end_time
+        ) {
+          throw new Error('Invalid availability interval.');
+        }
+
         await client.query(
           `INSERT INTO skilltrade.listing_availability
-            (listing_id, day_of_week, start_time)
-           VALUES ($1, $2, $3)`,
-          [listingId, dayNumber, time]
+            (listing_id, day_of_week, start_time, end_time)
+          VALUES ($1, $2, $3, $4)`,
+          [listingId, dayNumber, start_time, end_time]
         );
       }
     }
