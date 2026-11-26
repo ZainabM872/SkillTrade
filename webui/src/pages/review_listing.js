@@ -122,7 +122,10 @@ export default function ReviewListing({
     .filter((day) => listing.availability[day]?.length)
     .map((day) => ({
       day,
-      times: listing.availability[day].map(formatTime)
+      intervals: listing.availability[day].map((interval) => ({
+        start: formatTime(interval.start_time),
+        end: formatTime(interval.end_time)
+      }))
     }));
 
   const hasAvailability = availabilityLines.length > 0;
@@ -291,9 +294,12 @@ export default function ReviewListing({
 
                 {hasAvailability ? (
                   <>
-                    {availabilityLines.map(({ day, times }) => (
+                    {availabilityLines.map(({ day, intervals }) => (
                       <p className={styles.cardText} key={day}>
-                        <strong>{day}:</strong> {times.join(', ')}
+                        <strong>{day}:</strong>{' '}
+                        {intervals
+                          .map(({ start, end }) => `${start} – ${end}`)
+                          .join(', ')}
                       </p>
                     ))}
 
@@ -303,7 +309,7 @@ export default function ReviewListing({
                   </>
                 ) : (
                   <p className={styles.cardText}>
-                    Select your days and save at least one start time.{' '}
+                    Select your days and add at least one availability interval.{' '}
                     <Link className={styles.inlineLink} to={AVAILABILITY_ROUTE} state={{ skill: listing, duration: listing.duration, availability: listing.availability }}>
                       Add availability
                     </Link>

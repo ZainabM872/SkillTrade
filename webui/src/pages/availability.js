@@ -11,7 +11,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DURATIONS = [30, 60, 90];
 const POINTS_PER_HOUR = 15;
 
-const DEFAULT_HINT = 'Select your days and save at least one start time.';
+const DEFAULT_HINT = 'Select your days and add at least one availability interval.';
 
 const NEXT_ROUTE = '/teach/meeting-details';
 
@@ -65,7 +65,8 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
   );
 
   const [isEditingTimes, setIsEditingTimes] = useState(false);
-  const [newTime, setNewTime] = useState('');
+  const [newStartTime, setNewStartTime] = useState('');
+  const [newEndTime, setNewEndTime] = useState('');
   const [showPointsHelp, setShowPointsHelp] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -92,10 +93,15 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
     setIsEditingTimes((open) => !open);
   };
 
-  // Adds the chosen start time to every selected day
-  const saveTime = () => {
-    if (!newTime) {
-      setMessage('Pick a start time.');
+  // Adds the chosen availability interval to every selected day.
+  const saveInterval = () => {
+    if (!newStartTime || !newEndTime) {
+      setMessage('Pick both a start time and an end time.');
+      return;
+    }
+
+    if (newStartTime >= newEndTime) {
+      setMessage('The end time must be later than the start time.');
       return;
     }
 
@@ -103,22 +109,41 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
       const next = { ...prev };
 
       selectedList.forEach((day) => {
-        const times = new Set(next[day] ?? []);
-        times.add(newTime);
-        next[day] = [...times].sort();
+        const intervals = next[day] ?? [];
+
+        const alreadyExists = intervals.some(
+          (interval) =>
+            interval.start_time === newStartTime &&
+            interval.end_time === newEndTime
+        );
+
+        if (!alreadyExists) {
+          next[day] = [
+            ...intervals,
+            {
+              start_time: newStartTime,
+              end_time: newEndTime,
+            },
+          ].sort((a, b) => a.start_time.localeCompare(b.start_time));
+        }
       });
 
       return next;
     });
 
-    setNewTime('');
+    setNewStartTime('');
+    setNewEndTime('');
     setMessage('');
   };
 
-  const removeTime = (day, time) => {
+  const removeInterval = (day, intervalToRemove) => {
     setAvailability((prev) => ({
       ...prev,
-      [day]: (prev[day] ?? []).filter((t) => t !== time)
+      [day]: (prev[day] ?? []).filter(
+        (interval) =>
+          interval.start_time !== intervalToRemove.start_time ||
+          interval.end_time !== intervalToRemove.end_time
+      ),
     }));
   };
 
@@ -246,30 +271,53 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
 
               {isEditingTimes && (
                 <div className={styles.timesPanel} id="times-panel">
-                  <label className={styles.timesLabel} htmlFor="start-time">
-                    Start time for {selectedList.join(', ')}
-                  </label>
+                  <p className={styles.timesLabel}>
+                    Availability for {selectedList.join(', ')}
+                  </p>
 
-                  <div className={styles.timesRow}>
-                    <input
-                      id="start-time"
-                      className={styles.timeInput}
-                      type="time"
-                      value={newTime}
-                      onChange={(event) => {
-                        setNewTime(event.target.value);
-                        setMessage('');
-                      }}
-                    />
+                  <div className={styles.timeFields}>
+                    <div className={styles.timeField}>
+                      <label className={styles.timesLabel} htmlFor="start-time">
+                        Start time
+                      </label>
 
-                    <button
-                      type="button"
-                      className={styles.saveTimeButton}
-                      onClick={saveTime}
-                    >
-                      Save time
-                    </button>
+                      <input
+                        id="start-time"
+                        className={styles.timeInput}
+                        type="time"
+                        value={newStartTime}
+                        onChange={(event) => {
+                          setNewStartTime(event.target.value);
+                          setMessage('');
+                        }}
+                      />
+                    </div>
+
+                    <div className={styles.timeField}>
+                      <label className={styles.timesLabel} htmlFor="end-time">
+                        End time
+                      </label>
+
+                      <input
+                        id="end-time"
+                        className={styles.timeInput}
+                        type="time"
+                        value={newEndTime}
+                        onChange={(event) => {
+                          setNewEndTime(event.target.value);
+                          setMessage('');
+                        }}
+                      />
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    className={styles.saveTimeButton}
+                    onClick={saveInterval}
+                  >
+                    Save interval
+                  </button>
                 </div>
               )}
 
@@ -292,7 +340,7 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
             <aside className={`${styles.card} ${styles.sideCard}`}>
               <h2 className={styles.sideTitle}>Your weekly availability</h2>
               <p className={styles.sideText}>
-                Save a start time for your selected days.
+                Add one or more time intervals for your selected days.
               </p>
 
               <ul className={styles.weekList}>
@@ -308,15 +356,18 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
                       <span className={styles.weekTimes}>
                         {times.length === 0
                           ? '—'
-                          : times.map((time) => (
-                              <span className={styles.chip} key={time}>
-                                {formatTime(time)}
+                          : times.map((interval) => (
+                              <span
+                                className={styles.chip}
+                                key={`${interval.start_time}-${interval.end_time}`}
+                              >
+                                {formatTime(interval.start_time)} – {formatTime(interval.end_time)}
 
                                 <button
                                   type="button"
                                   className={styles.chipRemove}
-                                  aria-label={`Remove ${formatTime(time)} on ${day}`}
-                                  onClick={() => removeTime(day, time)}
+                                  aria-label={`Remove ${formatTime(interval.start_time)} to ${formatTime(interval.end_time)} on ${day}`}
+                                  onClick={() => removeInterval(day, interval)}
                                 >
                                   ×
                                 </button>
