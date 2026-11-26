@@ -9,8 +9,8 @@ import greyCircle from '../styles/icons/Ellipse-1.svg';
 import whiteCircle from '../styles/icons/Ellipse.svg';
 
 const MOCK_CURRENT_USER = {
-  id: 6,
-  name: 'Sara Moon',
+  id: 1,
+  name: 'Alex Test',
   points: 120,
   city: 'Calgary'
 };
