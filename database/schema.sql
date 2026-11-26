@@ -89,6 +89,24 @@ point_cost NUMERIC(6, 1) NOT NULL CHECK (point_cost > 0),    status varchar(10) 
 
 );
 
+
+-- Recurring weekly availability for individual skill listings
+CREATE TABLE listing_availability (
+    listing_id BIGINT NOT NULL
+        REFERENCES skill_listings(listing_id) ON DELETE CASCADE,
+
+    day_of_week SMALLINT NOT NULL
+        CHECK (day_of_week BETWEEN 0 AND 6),
+
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+
+    CHECK (end_time > start_time),
+
+    PRIMARY KEY (listing_id, day_of_week, start_time)
+);
+
+
 -- Listing Tag Table
 CREATE TABLE listing_tags (
     listing_id BIGINT NOT NULL REFERENCES skill_listings(listing_id) ON DELETE CASCADE,
