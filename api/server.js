@@ -102,14 +102,13 @@ async function getListings(res) {
 
 // POST /api/listings
 // Saves a new listing, its locations, and weekly availability.
-async function createListing(req, res) {
+async function createListing(req, res, authUser) {
   let client;
 
   try {
     const body = await readRequestBody(req);
 
     const {
-      teacher_id,
       title,
       description,
       category,
@@ -122,9 +121,12 @@ async function createListing(req, res) {
       meetingLocations,
     } = body;
 
+    const teacherId = Number(authUser.userId ?? authUser.user_id);
+
     // Validate required information.
     if (
-      !Number.isInteger(Number(teacher_id)) ||
+      !Number.isInteger(teacherId) ||
+      teacherId <= 0 ||
       !title?.trim() ||
       !CATEGORY_NAMES[category] ||
       !['online', 'both', 'in-person'].includes(format) ||
@@ -141,8 +143,6 @@ async function createListing(req, res) {
         error: 'Please provide valid listing information.',
       });
     }
-
-    const teacherId = Number(teacher_id);
     const duration = Number(duration_minutes);
     const points = Number(point_cost);
 
@@ -295,7 +295,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/listings' && req.method === 'POST') {
-    return createListing(req, res);
+    const user = await requireAuth(req, res);
+    if (!user) return;
+    return createListing(req, res, user);
   }
 
   sendJson(res, 404, { error: 'Not found.' });
@@ -315,3 +317,12 @@ pool.query(fs.readFileSync(require('node:path').join(__dirname, 'auth/schema.sql
 process.on('SIGTERM', () => {
   server.close(() => pool.end());
 });
+
+async function requireAuth(req, res) {
+  const user = await authenticate(req);
+  if (!user) {
+    sendJson(res, 401, { error: 'Authentication required.' });
+    return null;
+  }
+  return user;
+}
