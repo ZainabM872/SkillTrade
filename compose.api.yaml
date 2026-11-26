@@ -2,10 +2,11 @@ services:
   api:
     build: ./api
     environment:
-      PGHOST: db
+      PGHOST: skilltrade-pg9-db-fr-20261114.postgres.database.azure.com
       PGDATABASE: skilltrade_db
-      PGUSER: postgres
+      PGUSER: skilltradeadmin
       PGPASSWORD_FILE: /run/secrets/skilltrade_db_pass
+      PGSSLMODE: require
     secrets:
       - skilltrade_db_pass
     depends_on:
