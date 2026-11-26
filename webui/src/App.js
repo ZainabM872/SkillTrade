@@ -25,7 +25,6 @@ import MeetingLocation from "./pages/meeting-location";
 import Arrived from "./pages/arrived";
 import SessionStarted from "./pages/session-started";
 import SkillPointsFaq from "./pages/skill-points-faq";
-import Session_Details from "./pages/session_detail";
 import ReviewListing from "./pages/review_listing";
 import Notifications from "./pages/notifications";
 import ReliabilityFaq from "./pages/reliability-faq";
@@ -44,6 +43,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Intro />} />
+        <Route path="/login" element={<Intro startAtLogin />} />
         <Route path="/booking" element={<Booking />} />
         <Route path="/sessions" element={<Sessions />} />
         <Route path="/sessions/:id" element={<SessionDetails />} />
@@ -62,6 +62,7 @@ function App() {
           path="/points"
           element={<Navigate to="/skill-points-faq" replace />}
         />
+        <Route path="/reliability" element={<Navigate to="/reliability-faq" replace />} />
         <Route path="/help" element={<Help />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/reset-sent" element={<ResetSent />} />
@@ -83,7 +84,7 @@ function App() {
         <Route path="/sessions" element={<Sessions />} />
         <Route path="/booking" element={<Booking />} />
         <Route path="/sessions" element={<Sessions />} />
-        <Route path="/sessions/:id" element={<Session_Details />} />
+        <Route path="/sessions/:id" element={<SessionDetails />} />
         <Route path="/teach" element={<Teach />} />
         <Route path="/teach/availability" element={<Availability />} />
         <Route path="/homepage" element={<Home />} />
@@ -93,7 +94,9 @@ function App() {
         <Route path="/noshow-faq" element={<NoShowFAQ />} />
         <Route path="/teaching-faq" element={<TeachingFAQ />} />
         <Route path="/skills/:skillId" element={<SkillDetail />} />
-        <Route path="/mylisting" element={<UserListing />} />
+        <Route path="/mylisting/:listingId" element={<UserListing />} />
+        <Route path="/teach/meeting-details" element={<TeachingLocations />} />
+
       </Routes>
     </BrowserRouter>
   );
