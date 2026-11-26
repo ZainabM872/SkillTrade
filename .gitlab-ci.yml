@@ -9,8 +9,10 @@ cache:
   key:
     files:
       - webui/package-lock.json
+      - api/package-lock.json
   paths:
     - webui/.npm/
+    - api/.npm/
 
 .on_main_or_cicd: &on_main_or_cicd
   rules:
@@ -30,14 +32,24 @@ test-frontend:
     expire_in: 7 days
   <<: *on_main_or_cicd
 
-# Optional: run backend tests only when an api/ directory exists so a missing backend folder won't fail the pipeline
 test-backend:
   stage: test
+  services:
+    - postgres:16
+  variables:
+    POSTGRES_DB: skilltrade_auth_test_1
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: test_password
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGUSER: postgres
+    PGPASSWORD: test_password
+    SKILLTRADE_TEST_DATABASE: skilltrade_auth_test_1
   script:
     - |
       if [ -d "api" ] && [ -f "api/package.json" ]; then
         cd api
-        npm ci
+        npm ci --cache .npm --prefer-offline
         CI=true npm test
       else
         echo "No api/package.json found yet; skipping backend unit tests."
@@ -48,6 +60,8 @@ build-frontend:
   stage: build
   needs:
     - job: test-frontend
+      artifacts: false
+    - job: test-backend
       artifacts: false
   script:
     - cd webui
