@@ -6,6 +6,8 @@ const { createRatingRoutes } = require('./ratings/routes');
 const { createRatingSessionRoutes } = require('./ratings/sessions');
 const { createAuthRoutes, isProtectedWrite } = require('./auth/routes');
 
+const useSsl = process.env.PGSSLMODE === 'require';
+
 const pool = new Pool({
   host: process.env.PGHOST || 'db',
   port: Number(process.env.PGPORT || 5432),
@@ -14,6 +16,7 @@ const pool = new Pool({
   password: process.env.PGPASSWORD_FILE
     ? fs.readFileSync(process.env.PGPASSWORD_FILE, 'utf8').trim()
     : process.env.PGPASSWORD,
+  ssl: useSsl ? { rejectUnauthorized: false } : false,
   connectionTimeoutMillis: 5000,
   statement_timeout: 5000,
   max: 5,
