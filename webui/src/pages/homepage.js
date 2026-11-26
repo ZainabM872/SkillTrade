@@ -1,71 +1,35 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import "../styles/homepage.css";
 import "../App.css";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import Filters from "./filters";
+import NavBar from "../components/NavBar";
 
 export default function Main() {
   const navigate = useNavigate();
 
   const [showFilters, setShowFilters] = useState(false);
+  const [query, setQuery] = useState("");
 
-  // "Show matching skills": close the popup and open Explore with the chosen filters
+  // Close the popup and open explore with the chosen filters
   const handleApplyFilters = (filters) => {
     setShowFilters(false);
-    navigate("/explore", { state: { filters } });
+    navigate("/explore", { state: { filters, query } });
+  };
+
+  // pressing Enter in the search box also goes to Explore
+  const handleSearchKeyDown = (e) => {
+    if (e.key === "Enter") navigate("/explore", { state: { query } });
   };
 
   return (
     <main>
       {/* top banner with logo, points, and navigation links */}
-      <div className="banner">
-        <span className="logo-text">
-          <span className="skill-text">skill</span>
-          <span className="trade-text">Trade</span>
-        </span>
-        <nav className="nav">
-          <NavLink className="nav-link" to="/homepage">
-            Home
-          </NavLink>
-          <NavLink className="nav-link" to="/explore">
-            Explore
-          </NavLink>
-          <NavLink className="nav-link" to="/sessions">
-            Sessions
-          </NavLink>
-          <NavLink className="nav-link" to="/teach">
-            Teach a skill
-          </NavLink>
-        </nav>
-        <div className="banner-right">
-          <div className="points-box">
-            <span className="skillpoints">
-              <span className="points-icon" />
-              <span className="skillpoints-text">150 points</span>
-            </span>
-          </div>
-
-          {/* clickable: notifications */}
-          <button
-            type="button"
-            className="notifs-box"
-            aria-label="Notifications"
-            onClick={() => navigate("/notifications")}
-          >
-            <span className="notifs-icon" />
-          </button>
-
-          {/* clickable: profile */}
-          <button
-            type="button"
-            className="profile-box"
-            aria-label="Your profile"
-            onClick={() => navigate("/profile")}
-          >
-            <span className="userprofile">SM</span>
-          </button>
-        </div>
-      </div>
+      <NavBar
+        // PLACEHOLDER PLEASE CHANGE
+        points={"120"}
+        initials={"SM"}
+      />
 
       {/* main content area with welcome message, search bar, and featured skills */}
       <div className="page">
@@ -83,6 +47,9 @@ export default function Main() {
                 type="text"
                 placeholder="Search skills, teachers, or interests…"
                 aria-label="Search skills, teachers, or interests"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
               />
             </span>
           </span>
