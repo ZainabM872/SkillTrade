@@ -91,11 +91,14 @@ test("teaching locations saves and carries the skill and availability into listi
   expect(screen.queryByRole("link", { name: /Continue to listing review/ })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Location name" }), { target: { value: "Art studio" } });
   userEvent.click(screen.getByRole("button", { name: "Save locations" }));
-  expect(await screen.findByText("Pottery")).toBeInTheDocument();
+  const potteryMatches = await screen.findAllByText("Pottery");
+  expect(potteryMatches.length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByRole("heading", { name: "Pottery" })).toBeInTheDocument();
   expect(screen.getByText("Art studio")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Publish skill" })).toBeInTheDocument();
   expect(localStorage.getItem("skilltrade.listingDraft.v1")).toBeNull();
 });
+
 
 test("online booking retains the teammate's existing request and Sessions flow", async () => {
   global.fetch.mockResolvedValue({ ok: true, json: async () => [{ ...listing, listing_id: 7, session_mode: "online" }] });
