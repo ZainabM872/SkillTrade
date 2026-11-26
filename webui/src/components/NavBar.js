@@ -50,9 +50,10 @@ export default function NavBar({ points = 0, initials = "" }) {
         >
           <img className={styles.bellIcon} src={Bell} alt="" />
         </Link>
-        <div className={styles.profileButton}>
+
+        <Link to="/profile" className={styles.profileButton} aria-label="Your profile">
           <span className={styles.profileInitials}>{initials}</span>
-        </div>
+        </Link>
       </div>
     </div>
   );

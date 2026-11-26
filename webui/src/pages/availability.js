@@ -1,21 +1,19 @@
+
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styles from '../styles/availability.module.css';
 import NavBar from '../components/NavBar';
 
 // Temporary data (replace with backend response)
-// Current user logged in (used for the nav bar)
 const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon', points: 120 };
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const DURATIONS = [30, 60, 90]; // minutes
+const DURATIONS = [30, 60, 90];
 const POINTS_PER_HOUR = 15;
 
-const DEFAULT_HINT = 'Select your days and save at least one start time.';
+const DEFAULT_HINT = 'Select your days and add at least one availability interval.';
 
-// Where "Continue to meeting details" goes next (this route still needs to be created)
 const NEXT_ROUTE = '/teach/meeting-details';
-
 
 function getInitials(name = '') {
   return name
@@ -26,8 +24,7 @@ function getInitials(name = '') {
     .join('');
 }
 
-// Calculate the points 
-// 30 minutes -> 7.5, 60 minutes -> 15, 90 minutes -> 22.5
+// Calculate the points
 function getPoints(minutes) {
   const points = (minutes / 60) * POINTS_PER_HOUR;
   return Number.isInteger(points) ? points : points.toFixed(1);
@@ -41,27 +38,48 @@ function formatTime(value) {
   });
 }
 
-
 export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
   const navigate = useNavigate();
-  // The skill from the previous step ("Teach a new skill"), if the user came from there
-  const skill = useLocation().state?.skill ?? null;
+  const location = useLocation();
 
-  const [duration, setDuration] = useState(60);
-  const [selectedDays, setSelectedDays] = useState([]);
-  const [availability, setAvailability] = useState({}); 
+  const {
+    skill = null,
+    duration: existingDuration,
+    availability: existingAvailability,
+    meetingLocations
+  } = location.state ?? {};
+
+  // Restore existing values when editing.
+  // Otherwise, use the default values for a new listing.
+  const [duration, setDuration] = useState(
+    existingDuration ?? 60
+  );
+
+  const [availability, setAvailability] = useState(
+    existingAvailability ?? {}
+  );
+
+  // Automatically select days that already have saved availability
+  const [selectedDays, setSelectedDays] = useState(() =>
+    DAYS.filter((day) => existingAvailability?.[day]?.length > 0)
+  );
+
   const [isEditingTimes, setIsEditingTimes] = useState(false);
-  const [newTime, setNewTime] = useState('');
+  const [newStartTime, setNewStartTime] = useState('');
+  const [newEndTime, setNewEndTime] = useState('');
   const [showPointsHelp, setShowPointsHelp] = useState(false);
-  const [message, setMessage] = useState(''); // validation message, shown under the button
+  const [message, setMessage] = useState('');
 
   // Selected days in week order (Mon to Sun)
   const selectedList = DAYS.filter((day) => selectedDays.includes(day));
 
   const toggleDay = (day) => {
     setSelectedDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+      prev.includes(day)
+        ? prev.filter((d) => d !== day)
+        : [...prev, day]
     );
+
     setMessage('');
   };
 
@@ -70,31 +88,63 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
       setMessage('Select at least one day first.');
       return;
     }
+
     setMessage('');
     setIsEditingTimes((open) => !open);
   };
 
-  // Adds the chosen start time to every selected day
-  const saveTime = () => {
-    if (!newTime) {
-      setMessage('Pick a start time.');
+  // Adds the chosen availability interval to every selected day.
+  const saveInterval = () => {
+    if (!newStartTime || !newEndTime) {
+      setMessage('Pick both a start time and an end time.');
       return;
     }
+
+    if (newStartTime >= newEndTime) {
+      setMessage('The end time must be later than the start time.');
+      return;
+    }
+
     setAvailability((prev) => {
       const next = { ...prev };
+
       selectedList.forEach((day) => {
-        const times = new Set(next[day] ?? []);
-        times.add(newTime);
-        next[day] = [...times].sort();
+        const intervals = next[day] ?? [];
+
+        const alreadyExists = intervals.some(
+          (interval) =>
+            interval.start_time === newStartTime &&
+            interval.end_time === newEndTime
+        );
+
+        if (!alreadyExists) {
+          next[day] = [
+            ...intervals,
+            {
+              start_time: newStartTime,
+              end_time: newEndTime,
+            },
+          ].sort((a, b) => a.start_time.localeCompare(b.start_time));
+        }
       });
+
       return next;
     });
-    setNewTime('');
+
+    setNewStartTime('');
+    setNewEndTime('');
     setMessage('');
   };
 
-  const removeTime = (day, time) => {
-    setAvailability((prev) => ({ ...prev, [day]: (prev[day] ?? []).filter((t) => t !== time) }));
+  const removeInterval = (day, intervalToRemove) => {
+    setAvailability((prev) => ({
+      ...prev,
+      [day]: (prev[day] ?? []).filter(
+        (interval) =>
+          interval.start_time !== intervalToRemove.start_time ||
+          interval.end_time !== intervalToRemove.end_time
+      ),
+    }));
   };
 
   const handleContinue = () => {
@@ -102,18 +152,25 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
       setMessage('Select at least one day.');
       return;
     }
-    const missing = selectedList.filter((day) => !availability[day]?.length);
+
+    const missing = selectedList.filter(
+      (day) => !availability[day]?.length
+    );
+
     if (missing.length > 0) {
       setMessage(`Add a start time for ${missing.join(', ')}.`);
       return;
     }
 
-    // TODO: save the availability to the backend, then continue to meeting details
+    // Keep all existing information when continuing to meeting locations
     navigate(NEXT_ROUTE, {
       state: {
         skill,
         duration,
-        availability: Object.fromEntries(selectedList.map((day) => [day, availability[day]])),
+        availability: Object.fromEntries(
+          selectedList.map((day) => [day, availability[day]])
+        ),
+        meetingLocations
       },
     });
   };
@@ -135,9 +192,11 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
           <div className={styles.layout}>
             <section className={`${styles.card} ${styles.mainCard}`}>
               <h2 className={styles.cardTitle}>Session duration</h2>
+
               <div className={styles.durationGroup} role="group" aria-label="Session duration">
                 {DURATIONS.map((minutes) => {
                   const isActive = duration === minutes;
+
                   return (
                     <button
                       key={minutes}
@@ -154,6 +213,7 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
 
               <div className={styles.pointsRow}>
                 <span className={styles.pointsLabel}>Skill points</span>
+
                 <button
                   type="button"
                   className={styles.helpButton}
@@ -165,20 +225,24 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
                   ?
                 </button>
               </div>
+
               {showPointsHelp && (
                 <p className={styles.helpText} id="points-help">
                   Learners spend skill points to book you. You earn {POINTS_PER_HOUR} points for
                   every hour you teach, so shorter sessions earn fewer points.
                 </p>
               )}
+
               <p className={styles.points}>{getPoints(duration)} points</p>
 
               <h2 className={`${styles.cardTitle} ${styles.daysTitle}`} id="days-heading">
                 Available days
               </h2>
+
               <div className={styles.dayGroup} role="group" aria-labelledby="days-heading">
                 {DAYS.map((day) => {
                   const isActive = selectedDays.includes(day);
+
                   return (
                     <button
                       key={day}
@@ -207,24 +271,53 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
 
               {isEditingTimes && (
                 <div className={styles.timesPanel} id="times-panel">
-                  <label className={styles.timesLabel} htmlFor="start-time">
-                    Start time for {selectedList.join(', ')}
-                  </label>
-                  <div className={styles.timesRow}>
-                    <input
-                      id="start-time"
-                      className={styles.timeInput}
-                      type="time"
-                      value={newTime}
-                      onChange={(event) => {
-                        setNewTime(event.target.value);
-                        setMessage('');
-                      }}
-                    />
-                    <button type="button" className={styles.saveTimeButton} onClick={saveTime}>
-                      Save time
-                    </button>
+                  <p className={styles.timesLabel}>
+                    Availability for {selectedList.join(', ')}
+                  </p>
+
+                  <div className={styles.timeFields}>
+                    <div className={styles.timeField}>
+                      <label className={styles.timesLabel} htmlFor="start-time">
+                        Start time
+                      </label>
+
+                      <input
+                        id="start-time"
+                        className={styles.timeInput}
+                        type="time"
+                        value={newStartTime}
+                        onChange={(event) => {
+                          setNewStartTime(event.target.value);
+                          setMessage('');
+                        }}
+                      />
+                    </div>
+
+                    <div className={styles.timeField}>
+                      <label className={styles.timesLabel} htmlFor="end-time">
+                        End time
+                      </label>
+
+                      <input
+                        id="end-time"
+                        className={styles.timeInput}
+                        type="time"
+                        value={newEndTime}
+                        onChange={(event) => {
+                          setNewEndTime(event.target.value);
+                          setMessage('');
+                        }}
+                      />
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    className={styles.saveTimeButton}
+                    onClick={saveInterval}
+                  >
+                    Save interval
+                  </button>
                 </div>
               )}
 
@@ -235,32 +328,46 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
                 {message || DEFAULT_HINT}
               </p>
 
-              <button type="button" className={styles.continueButton} onClick={handleContinue}>
+              <button
+                type="button"
+                className={styles.continueButton}
+                onClick={handleContinue}
+              >
                 Continue to meeting details
               </button>
             </section>
 
             <aside className={`${styles.card} ${styles.sideCard}`}>
               <h2 className={styles.sideTitle}>Your weekly availability</h2>
-              <p className={styles.sideText}>Save a start time for your selected days.</p>
+              <p className={styles.sideText}>
+                Add one or more time intervals for your selected days.
+              </p>
 
               <ul className={styles.weekList}>
                 {DAYS.map((day) => {
-                  const times = selectedDays.includes(day) ? availability[day] ?? [] : [];
+                  const times = selectedDays.includes(day)
+                    ? availability[day] ?? []
+                    : [];
+
                   return (
                     <li className={styles.weekRow} key={day}>
                       <span className={styles.weekDay}>{day}</span>
+
                       <span className={styles.weekTimes}>
                         {times.length === 0
                           ? '—'
-                          : times.map((time) => (
-                              <span className={styles.chip} key={time}>
-                                {formatTime(time)}
+                          : times.map((interval) => (
+                              <span
+                                className={styles.chip}
+                                key={`${interval.start_time}-${interval.end_time}`}
+                              >
+                                {formatTime(interval.start_time)} – {formatTime(interval.end_time)}
+
                                 <button
                                   type="button"
                                   className={styles.chipRemove}
-                                  aria-label={`Remove ${formatTime(time)} on ${day}`}
-                                  onClick={() => removeTime(day, time)}
+                                  aria-label={`Remove ${formatTime(interval.start_time)} to ${formatTime(interval.end_time)} on ${day}`}
+                                  onClick={() => removeInterval(day, interval)}
                                 >
                                   ×
                                 </button>
