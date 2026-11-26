@@ -42,14 +42,8 @@ const GROUPS = [
 // the first option of every group is its default
 const DEFAULTS = Object.fromEntries(GROUPS.map((g) => [g.key, g.options[0]]));
 
-/**
- * Filters popup (opened from the Filters button on the homepage).
- * Render it only while it should be open: {open && <Filters ... />}
- *   onClose()        – called for the X button, Escape, or a click on the dark backdrop
- *   onApply(values)  – called with e.g. { distance: "5 km", sessionType: "Online", ... }
- */
-export default function FiltersPopup({ onClose, onApply }) {
-  const [values, setValues] = useState(DEFAULTS);
+export default function FiltersPopup({ onClose, onApply, initial }) {
+  const [values, setValues] = useState({ ...DEFAULTS, ...initial });
   const closeRef = useRef(null);
 
   // focus the close button on open, and stop the page behind from scrolling
