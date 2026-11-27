@@ -235,15 +235,25 @@ CREATE TABLE notifications(
     RAISE EXCEPTION 'Teacher, learner, listing and cost cannot change after booking';
    END IF;
 
-    -- 4. Length of the session must match the listing length
-    IF NEW.end_time - NEW.start_time <> l.duration_minutes * interval '1 minute' THEN
-      RAISE EXCEPTION 'Session length must match the listing duration';
+    -- 4. New bookings use the listing duration. Saved bookings keep their agreed
+    -- length, even if the teacher later changes the listing. Rescheduling may
+    -- move the time, but cannot silently change the length of that agreement.
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.end_time - NEW.start_time <> l.duration_minutes * interval '1 minute' THEN
+            RAISE EXCEPTION 'Session length must match the listing duration';
+        END IF;
+    ELSIF NEW.end_time - NEW.start_time <> OLD.end_time - OLD.start_time THEN
+        RAISE EXCEPTION 'Agreed session duration cannot change after booking';
     END IF;
 
-    -- 5. Mode must be one the listing offers (insert and update)
-    IF (NEW.mode = 'online'    AND l.session_mode = 'in_person')
-    OR (NEW.mode = 'in_person' AND l.session_mode = 'online') THEN
-        RAISE EXCEPTION 'Session mode is not offered by this listing';
+    -- 5. Check the current offer when creating a booking or changing its mode.
+    -- A status update (accept, cancel, complete) must not invalidate an already
+    -- agreed mode just because the listing has since changed.
+    IF TG_OP = 'INSERT' OR NEW.mode IS DISTINCT FROM OLD.mode THEN
+        IF (NEW.mode = 'online' AND l.session_mode = 'in_person')
+        OR (NEW.mode = 'in_person' AND l.session_mode = 'online') THEN
+            RAISE EXCEPTION 'Session mode is not offered by this listing';
+        END IF;
     END IF;
 
     -- 6. Decide if the double booking check is needed
