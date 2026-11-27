@@ -67,7 +67,7 @@ test('booking saves the selected real slot and opens its database session',async
  userEvent.click(screen.getByRole('button',{name:'Request session'}));
  userEvent.click(screen.getByRole('button',{name:'Send request'}));
  expect(await screen.findByRole('button',{name:'I’ve arrived'})).toBeInTheDocument();
- expect(fetch).toHaveBeenCalledWith('/api/sessions',expect.objectContaining({method:'POST',body:JSON.stringify({startTime:'2030-12-01T20:00:00Z',mode:'online',locationId:null,listingId:'7'})}));
+ expect(fetch).toHaveBeenCalledWith('/api/sessions',expect.objectContaining({method:'POST',body:JSON.stringify({startTime:'2030-12-01T20:00:00Z',mode:'online',locationId:null,listingId:'7',bookingKind:'points'})}));
  expect(screen.getByRole('link',{name:'Complete session & points'})).toHaveAttribute('href','/session-started?sessionId=42');
 });
 test('in-person booking requires an approved place before sending',async()=>{

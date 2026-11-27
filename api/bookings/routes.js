@@ -1,3 +1,5 @@
+const { prepareReturnLesson, acceptSwap } = require('../exchanges/booking');
+const { learningCost, availablePoints, checkReturnLesson } = require('../exchanges/helpers');
 const { pointCost } = require('../points/pricing');
 const validId = id => typeof id === 'string' && /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n;
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
@@ -33,7 +35,7 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
         least(end_time, ($2::date+1)::timestamp AT TIME ZONE $3)-make_interval(mins=>$4), interval '30 minutes') slot
     ) SELECT slot AS start_time, slot+make_interval(mins=>$4) AS end_time FROM candidates
       WHERE $5::bigint IS NOT NULL AND slot > now() AND (slot AT TIME ZONE $3)::date=$2::date
-      AND NOT EXISTS(SELECT 1 FROM skilltrade.sessions s WHERE s.status IN ('requested','confirmed')
+      AND NOT EXISTS(SELECT 1 FROM skilltrade.sessions s WHERE s.status IN ('requested','confirmed','disputed')
         AND ($7::bigint IS NULL OR s.session_id<>$7) AND (s.teacher_id IN ($1,$6) OR s.learner_id IN ($1,$6))
         AND tstzrange(s.start_time,s.end_time) && tstzrange(slot,slot+make_interval(mins=>$4)))
       AND NOT EXISTS(SELECT 1 FROM skilltrade.availability_intervals a WHERE a.user_id IN ($1,$6) AND a.kind='busy'
@@ -45,11 +47,14 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
     location.location_name, coalesce(s.meeting_instructions,location.meeting_instructions) AS instructions,
     CASE WHEN coalesce(teacher_settings.show_reliability,true) THEN teacher_stats.reliability END AS teacher_reliability,
     CASE WHEN coalesce(learner_settings.show_reliability,true) THEN learner_stats.reliability END AS learner_reliability,
+    coalesce(exchange.kind,'legacy') AS booking_kind, exchange.partner_session_id, exchange.redemption_cost, partner_listing.title AS partner_title, partner_session.start_time AS partner_start, partner_session.status AS partner_status, partner_session.mode AS partner_mode,
     CASE WHEN s.teacher_id=$1 THEN 'teaching' ELSE 'learning' END AS your_role,
     s.status='requested' AND CASE WHEN EXISTS(SELECT 1 FROM skilltrade.session_changes ch WHERE ch.session_id=s.session_id AND ch.type='reschedule' AND ch.status='pending')
     THEN (SELECT ch.requested_by FROM skilltrade.session_changes ch WHERE ch.session_id=s.session_id AND ch.type='reschedule' AND ch.status='pending' ORDER BY ch.change_id DESC LIMIT 1)<>$1
-    ELSE s.teacher_id=$1 END AS can_accept
-    FROM skilltrade.sessions s JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
+    ELSE CASE WHEN exchange.kind='swap' THEN exchange.requested_by<>$1 ELSE s.teacher_id=$1 END END AS can_accept
+    FROM skilltrade.sessions s LEFT JOIN skilltrade.session_exchanges exchange USING(session_id) JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
+    LEFT JOIN skilltrade.sessions partner_session ON partner_session.session_id=exchange.partner_session_id
+    LEFT JOIN skilltrade.skill_listings partner_listing ON partner_listing.listing_id=partner_session.listing_id
     JOIN skilltrade.categories c ON c.category_id=l.category_id
     JOIN skilltrade.users teacher ON teacher.user_id=s.teacher_id JOIN skilltrade.users learner ON learner.user_id=s.learner_id
     LEFT JOIN skilltrade.user_reliability teacher_stats ON teacher_stats.user_id=s.teacher_id
@@ -86,13 +91,22 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
         if (excludeId && !validId(excludeId)) fail(400,'Invalid reschedule session.');
         // Only participants may exclude their own session from availability calculations.
         if (excludeId && !(await client.query('SELECT session_id FROM skilltrade.sessions WHERE session_id=$1 AND listing_id=$2 AND (teacher_id=$3 OR learner_id=$3)',[excludeId,id,user.userId])).rows.length) fail(404,'Session not found.');
-        data = { listing, locations: locations.rows, slots: await slotsFor(client,listing,user.userId,date,excludeId), timezone:listing.timezone };
+        let learnerId = user.userId;
+        const swapWith = url.searchParams.get('swapWith');
+        if (swapWith) {
+          if (!validId(swapWith) || String(listing.teacher_id)!==user.userId) fail(403,'Choose your own listing for the return lesson.');
+          learnerId = String((await listingInfo(client,swapWith)).teacher_id);
+          if (learnerId===user.userId) fail(400,'Choose another teacher.');
+        }
+        const swapOffers = await client.query("SELECT listing_id,title,duration_minutes,session_mode FROM skilltrade.skill_listings WHERE teacher_id=$1 AND status='active' ORDER BY title",[user.userId]);
+        data = { listing, locations: locations.rows, slots: await slotsFor(client,listing,learnerId,date,excludeId), timezone:listing.timezone,
+          swapOffers:swapOffers.rows, learningCost:learningCost(listing.duration_minutes), availablePoints:await availablePoints(client,user.userId) };
       } else if (req.method === 'GET') {
         const result = await client.query(sessionQuery+(one?' AND s.session_id=$2':'')+' ORDER BY s.start_time DESC LIMIT 200',one?[user.userId,id]:[user.userId]);
         if (one && !result.rows.length) fail(404,'Session not found for this account.');
         data = one ? {session:result.rows[0]} : {sessions:result.rows};
       } else {
-        const fields = action?.[2] === 'accept' ? ['meetingLink'] : action?.[2] === 'cancel' ? [] : ['listingId','startTime','mode','locationId'];
+        const fields = action?.[2] === 'accept' ? ['meetingLink','partnerMeetingLink'] : action?.[2] === 'cancel' ? [] : ['listingId','startTime','mode','locationId','bookingKind','returnLesson'];
         const body = await bodyFrom(req,fields);
         await client.query('BEGIN'); transaction = true;
         let oldSession;
@@ -112,13 +126,26 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
         if (oldSession) {
           oldSession=(await client.query('SELECT *,start_time>now() AS future FROM skilltrade.sessions WHERE session_id=$1 FOR UPDATE',[id])).rows[0];
           if (!['requested','confirmed'].includes(oldSession.status)) fail(409,'This session can no longer be changed.');
-          if (!oldSession.future) fail(409,'This session has already started.');
+          if (!oldSession.future && !(action?.[2]==='cancel' && oldSession.status==='requested')) fail(409,'This session has already started.');
         }
+        const exchange = oldSession ? (await client.query('SELECT * FROM skilltrade.session_exchanges WHERE session_id=$1',[id])).rows[0] : null;
+        if (oldSession && (body.bookingKind || body.returnLesson)) fail(400,'Rescheduling cannot change how a session is paid for.');
+        if (exchange?.kind==='swap' && action?.[2]==='reschedule') fail(409,'Cancel the unstarted swap and propose new times for both lessons.');
         if (action?.[2]==='cancel') {
+          if(exchange?.kind==='swap') {
+            const partner=(await client.query('SELECT * FROM skilltrade.sessions WHERE session_id=$1 FOR UPDATE',[exchange.partner_session_id])).rows[0];
+            if(!['requested','confirmed','cancelled'].includes(partner.status) || (partner.status==='confirmed' && new Date(partner.start_time)<=new Date())) fail(409,'This swap has already started. Use attendance reporting or contact support.');
+            await client.query("UPDATE skilltrade.sessions SET status='cancelled' WHERE session_id=$1 AND status IN ('requested','confirmed')",[partner.session_id]);
+          }
           await client.query("UPDATE skilltrade.sessions SET status='cancelled' WHERE session_id=$1",[id]);
           await client.query("UPDATE skilltrade.session_changes SET status='rejected',resolved_at=now() WHERE session_id=$1 AND status='pending'",[id]);
           data={session_id:id,message:'Session cancelled. No points were charged.'};
         } else if (action?.[2]==='accept') {
+          if(exchange?.kind==='swap') {
+            await acceptSwap(client, oldSession, exchange, user.userId, body);
+            await client.query('COMMIT');transaction=false;send(200,{session_id:id,message:'Both swap lessons are confirmed.'});return true;
+          }
+          if(exchange?.kind==='points' && await availablePoints(client,String(learnerId))<0) fail(409,'The reserved points are no longer available.');
           const change=(await client.query("SELECT requested_by FROM skilltrade.session_changes WHERE session_id=$1 AND type='reschedule' AND status='pending' ORDER BY change_id DESC LIMIT 1",[id])).rows[0];
           if (change ? String(change.requested_by)===user.userId : String(oldSession.teacher_id)!==user.userId) fail(403,'Only the other participant can accept this request.');
           let link=oldSession.meeting_link;
@@ -128,7 +155,7 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           }
           if(oldSession.status==='confirmed') data={session_id:id,message:'Session is already confirmed.'};
           else {
-            const conflicts=await client.query(`SELECT session_id FROM skilltrade.sessions WHERE session_id<>$1 AND status IN ('requested','confirmed')
+            const conflicts=await client.query(`SELECT session_id FROM skilltrade.sessions WHERE session_id<>$1 AND status IN ('requested','confirmed','disputed')
               AND (teacher_id IN ($2,$3) OR learner_id IN ($2,$3)) AND tstzrange(start_time,end_time) && tstzrange($4,$5)`,[id,oldSession.teacher_id,oldSession.learner_id,oldSession.start_time,oldSession.end_time]);
             if(conflicts.rows.length) fail(409,'A participant is no longer available at that time.');
             const busy=await client.query("SELECT slot_id FROM skilltrade.availability_intervals WHERE user_id IN ($1,$2) AND kind='busy' AND tstzrange(start_time,end_time) && tstzrange($3,$4)",[oldSession.teacher_id,oldSession.learner_id,oldSession.start_time,oldSession.end_time]);
@@ -150,8 +177,17 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           }
           if(!oldSession){
             const duplicate=(await client.query(`SELECT session_id,mode,location_id FROM skilltrade.sessions
-              WHERE listing_id=$1 AND learner_id=$2 AND start_time=$3 AND status IN ('requested','confirmed')`,[listingId,user.userId,start])).rows[0];
+              WHERE listing_id=$1 AND learner_id=$2 AND start_time=$3 AND status IN ('requested','confirmed','disputed')`,[listingId,user.userId,start])).rows[0];
             if(duplicate){
+              const duplicateExchange=(await client.query('SELECT * FROM skilltrade.session_exchanges WHERE session_id=$1',[duplicate.session_id])).rows[0];
+              if(duplicateExchange?.kind!==(body.bookingKind || 'points'))fail(409,'A request already exists with different exchange terms.');
+              if(duplicateExchange?.kind==='swap') {
+                const linked=(await client.query('SELECT * FROM skilltrade.sessions WHERE session_id=$1',[duplicateExchange.partner_session_id])).rows[0];
+                const r=body.returnLesson;
+                if(!r || String(r.listingId)!==String(linked.listing_id) || !Number.isFinite(Date.parse(r.startTime))
+                  || +new Date(r.startTime)!==+new Date(linked.start_time) || r.mode!==linked.mode
+                  || String(r.locationId||'')!==String(linked.location_id||''))fail(409,'This time already has a swap with different return lesson details.');
+              }
               if(duplicate.mode!==body.mode || String(duplicate.location_id||'')!==String(locationId||''))fail(409,'A request already exists at this time with different meeting details.');
               await client.query('COMMIT');transaction=false;send(200,{session_id:duplicate.session_id,message:'Your request is already saved.'});return true;
             }
@@ -161,12 +197,30 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           const slots=await slotsFor(client,listing,String(learnerId),date,oldSession?.session_id);
           if(!slots.some(slot=>new Date(slot.start_time).toISOString()===start))fail(409,'This time is no longer available. Choose another time.');
           const learner=participants.rows.find(p=>String(p.user_id)===String(learnerId));
-          if(Number(learner.point_balance)<pointCost(listing.duration_minutes))fail(409,'The learner does not have enough points for this request.');
+          const kind=oldSession ? (exchange?.kind || 'legacy') : (body.bookingKind || 'points');
+          if(!['legacy','points','swap'].includes(kind) || (!oldSession && kind==='legacy'))fail(400,'Choose Skill swap or Use points.');
+          if(!oldSession)await checkReturnLesson(client,user.userId);
+          const needed=kind==='points'?learningCost(listing.duration_minutes):kind==='legacy'?pointCost(listing.duration_minutes):0;
+          const reservedHere=exchange?.kind==='points'?Number(exchange.redemption_cost):0;
+          if(await availablePoints(client,String(learnerId))+reservedHere<needed)fail(409,'The learner does not have enough available points for this request.');
+          let returnPlan;
+          if(!oldSession && kind==='swap')returnPlan=await prepareReturnLesson(client,body.returnLesson,listing,user.userId,start,slotsFor,listingInfo);
+          else if(body.returnLesson)fail(400,'Return lesson details are only for skill swaps.');
           let saved;
           if(oldSession) saved=await client.query(`UPDATE skilltrade.sessions SET start_time=$1,end_time=$1::timestamptz+make_interval(mins=>$2),
             mode=$3,location_id=$4,meeting_instructions=$5,meeting_link=NULL,status='requested' WHERE session_id=$6 RETURNING session_id`,[start,listing.duration_minutes,body.mode,locationId,instructions,id]);
           else saved=await client.query(`INSERT INTO skilltrade.sessions(listing_id,teacher_id,learner_id,start_time,end_time,mode,location_id,meeting_instructions,point_cost,status)
             VALUES($1,$2,$3,$4,$4::timestamptz+make_interval(mins=>$5),$6,$7,$8,$9,'requested') RETURNING session_id`,[listingId,listing.teacher_id,user.userId,start,listing.duration_minutes,body.mode,locationId,instructions,pointCost(listing.duration_minutes)]);
+          if(!oldSession) {
+            const savedId=saved.rows[0].session_id;
+            if(kind==='points')await client.query("INSERT INTO skilltrade.session_exchanges(session_id,kind,requested_by,redemption_cost) VALUES($1,'points',$2,$3)",[savedId,user.userId,needed]);
+            else {
+              const r=returnPlan;
+              const second=(await client.query(`INSERT INTO skilltrade.sessions(listing_id,teacher_id,learner_id,start_time,end_time,mode,location_id,meeting_instructions,point_cost,status)
+                VALUES($1,$2,$3,$4,$4::timestamptz+make_interval(mins=>$5),$6,$7,$8,$9,'requested') RETURNING session_id`,[r.listing.listing_id,user.userId,listing.teacher_id,r.start,r.listing.duration_minutes,r.mode,r.locationId,r.instructions,pointCost(r.listing.duration_minutes)])).rows[0].session_id;
+              await client.query("INSERT INTO skilltrade.session_exchanges(session_id,kind,requested_by,partner_session_id,redemption_cost) VALUES($1,'swap',$3,$2,0),($2,'swap',$3,$1,0)",[savedId,second,user.userId]);
+            }
+          }
           if(oldSession){
             await client.query("UPDATE skilltrade.session_changes SET status='rejected',resolved_at=now() WHERE session_id=$1 AND type='reschedule' AND status='pending'",[id]);
             await client.query("INSERT INTO skilltrade.session_changes(session_id,requested_by,type,proposed_start,proposed_end,reason) VALUES($1,$2,'reschedule',$3,$3::timestamptz+make_interval(mins=>$4),'New session time proposed')",[id,user.userId,start,listing.duration_minutes]);

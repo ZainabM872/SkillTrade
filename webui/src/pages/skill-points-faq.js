@@ -8,7 +8,7 @@ const questions = [
   {
     question: "What are skill points?",
     paragraphs: [
-      "Skill points connect teaching and learning in SkillTrade. Earn points by teaching, then use them to book a skill you want to learn.",
+      "Skill points connect teaching and learning in SkillTrade. Swap equal-length lessons without spending points, or earn points by teaching and spend them on learning-only sessions.",
       "Check the point cost on the listing before sending a session request.",
     ],
   },
@@ -16,14 +16,14 @@ const questions = [
     question: "How do I earn points?",
     paragraphs: [
       "Create a skill listing and teach a session. After meeting, complete the attendance and session-completion steps shown in the app.",
-      "Your listing includes the point cost, session format, and availability.",
+      "Teaching earns 15 points per hour, after both people confirm completion. A 30-minute lesson earns 7.5 points. Teachers choose duration and availability; the reward rate is fixed.",
     ],
   },
   {
     question: "How many points does a session cost?",
     paragraphs: [
-      "The listing shows the point cost for the selected session duration. Review that amount before you book.",
-      "If you change the duration, check the updated cost rather than assuming every session costs the same.",
+      "Skill swaps cost no points: each person teaches an equal-length lesson. Learning-only bookings cost 60 points per hour: 30 minutes costs 30 points, and 90 minutes costs 90.",
+      "Four hours of completed teaching earns 60 points—enough for one hour of learning without a return lesson. Existing bookings keep their original payment terms.",
     ],
   },
   {
@@ -37,7 +37,7 @@ const questions = [
   {
     question: "What happens after a session?",
     paragraphs: [
-      "After the scheduled end, both participants confirm the session. Once both confirmations are saved, the agreed cost transfers from learner to teacher exactly once. You can then leave a rating.",
+      "After the scheduled end, both participants confirm the session. Once both confirmations are saved, the teacher earns the fixed teaching reward. For learning-only sessions, the learner spends the reserved cost; the teacher receives 15 points per hour, not the entire redemption amount. The remaining points leave circulation. You can then leave a rating.",
       "Your star rating describes the teaching experience. Reliability reflects attendance and no-shows separately.",
     ],
     link: { to: "/rate-session", label: "Rate a completed session" },
@@ -46,7 +46,7 @@ const questions = [
     question: "What if a session is cancelled or someone misses it?",
     paragraphs: [
       "Use the session’s cancellation or attendance flow to record what happened. Review any point-related conditions shown before confirming.",
-      "If the point outcome is unclear, contact support through Help and include the session details. A refund amount or penalty is not specified in this preview.",
+      "If the point outcome is unclear, contact support through Help and include the session details. Cancelled learning-only bookings release their reserved points. Unresolved attendance reports pause completion and spending. Missed sessions do not earn a teaching reward.",
     ],
   },
 ];
@@ -104,7 +104,7 @@ export default function SkillPointsFaq() {
               <li><span aria-hidden="true">02</span><div><b>Earn skill points</b><p>Complete the session flow.</p></div></li>
               <li><span aria-hidden="true">03</span><div><b>Learn something new</b><p>Use points toward another skill.</p></div></li>
             </ol></section>
-            <section className="example-card"><span className="eyebrow">READING A SESSION COST</span><h2>Acoustic Guitar</h2><p>Example listing · Not your balance</p><div className="example-cost"><strong>15 <span>points</span></strong><span>60-minute session</span></div><p className="example-note">This is one example. Always use the cost shown on the actual listing for the duration you select.</p></section>
+            <section className="example-card"><span className="eyebrow">READING A SESSION COST</span><h2>Acoustic Guitar</h2><p>Learning-only booking · Not your balance</p><div className="example-cost"><strong>60 <span>points</span></strong><span>60-minute session</span></div><p className="example-note">The teacher earns 15 points. Or propose an equal-length skill swap and spend no points.</p></section>
             <section className="quick-guide"><h2>Before you book</h2><ul><li>Check the point cost.</li><li>Review the duration and format.</li><li>Choose a location you can attend.</li></ul><Link className="secondary quick-link" to="/meeting-location">Preview choosing a location</Link></section>
           </aside>
         </div>

@@ -11,6 +11,8 @@ export function sessionFromDatabase(row) {
   return {id:String(row.session_id),session_id:String(row.session_id),listingId:String(row.listing_id),title:row.title,
     teacher,learner,role:row.your_role,otherPerson:row.your_role==='teaching'?learner:teacher,
     status:row.status,startsAt:row.start_time,endsAt:row.end_time,location:row.mode==='online'?'Online':row.location_name,
+    bookingKind:row.booking_kind || 'legacy',linkedSessionId:row.partner_session_id,learningCost:row.redemption_cost,
+    linkedSession:row.partner_session_id?{id:String(row.partner_session_id),title:row.partner_title,startsAt:row.partner_start,status:row.partner_status,mode:row.partner_mode}:null,
     mode:row.mode,meetingLink:row.meeting_link,meetingInstructions:row.instructions,canAccept:row.can_accept,
     durationMinutes:Math.round((new Date(row.end_time)-new Date(row.start_time))/60000),points:Number(row.point_cost),
     category:{id:row.category,label:row.category},icon:row.category==='Music'?guitarIcon:null};

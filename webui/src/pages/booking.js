@@ -1,3 +1,4 @@
+import ExchangeChoice from '../components/ExchangeChoice';
 import { sessionApi } from "../services/sessions";
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -111,6 +112,8 @@ export default function Booking() {
   const [searchParams] = useSearchParams();
   const listingId = searchParams.get('listing');
   const rescheduleId = searchParams.get('reschedule');
+  const [bookingKind, setBookingKind] = useState('points');
+  const [returnLesson, setReturnLesson] = useState(null);
   const [bookingOptions, setBookingOptions] = useState(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [mode, setMode] = useState('');
@@ -189,7 +192,7 @@ export default function Booking() {
     setSaving(true); setCancelError('');
     try {
       const details = {startTime:selectedTime,mode,locationId:mode === 'in_person' ? locationId : null};
-      const result = await sessionApi(rescheduleId ? `/api/sessions/${rescheduleId}/reschedule` : '/api/sessions', 'POST', rescheduleId ? details : {...details,listingId});
+      const result = await sessionApi(rescheduleId ? `/api/sessions/${rescheduleId}/reschedule` : '/api/sessions', 'POST', rescheduleId ? details : {...details,listingId,bookingKind,...(bookingKind === 'swap' ? {returnLesson} : {})});
       navigate(`/sessions/${result.session_id}`);
     } catch(problem) { setCancelError(problem.message); }
     finally { setSaving(false); }
@@ -350,12 +353,13 @@ export default function Booking() {
             </div>
           </div>
 
-          <span className={styles.sessionDetails}>{listing && `${listing.duration_minutes} minutes · ${listing.point_cost} points`}</span>
+          {!rescheduleId && bookingOptions && <ExchangeChoice listingId={listingId} options={bookingOptions} kind={bookingKind} onKindChange={setBookingKind} onReturnChange={setReturnLesson} />}
+          <span className={styles.sessionDetails}>{listing && `${listing.duration_minutes} minutes · Teacher earns ${Number(listing.point_cost)} points`}</span>
           <div className={styles.requestAction}>
             <button
               type="button"
               className={styles.requestButton}
-              disabled={!listing || loading || !!listingError || slotsLoading || !selectedTime || (mode === "in_person" && !locationId) || saving}
+              disabled={(!rescheduleId && bookingKind === 'points' && bookingOptions && Number(bookingOptions.availablePoints)<Number(bookingOptions.learningCost)) || (!rescheduleId && bookingKind === 'swap' && !returnLesson) || !listing || loading || !!listingError || slotsLoading || !selectedTime || (mode === "in_person" && !locationId) || saving}
               onClick={() => setOpenModal("request")}
             >
               Request session
@@ -368,8 +372,8 @@ export default function Booking() {
 
         {openModal === "request" && (
           <Modal
-            title="You’re one step closer"
-            description="Send this session request to your teacher. Points transfer only after the accepted session is completed."
+            title={bookingKind === 'swap' && !rescheduleId ? "Review your skill swap" : "Review your request"}
+            description={rescheduleId ? "Send the updated time for your partner to accept. Your agreed exchange terms stay the same." : bookingKind === 'swap' ? "Send both proposed lessons to your partner. You will each teach the same amount of time. Neither person spends points." : `Reserve ${bookingOptions?.learningCost} points for this learning-only session. They are spent only after both people confirm completion. Your teacher earns ${listing?.point_cost} points.`}
             actionLabel={saving ? "Saving…" : "Send request"}
             onAction={saveBooking}
             onClose={closeModal}
@@ -379,7 +383,7 @@ export default function Booking() {
         )}
       </div>
       <span className={styles.bookingNotice}>
-        Availability and bookings are saved to your account. Sessions cost 15 points per hour.
+        Availability and bookings are saved to your account. Swap skills without spending points, or use 60 points per hour to learn without teaching in return.
       </span>
     </div>
   );
