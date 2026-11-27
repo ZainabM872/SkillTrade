@@ -5,7 +5,7 @@ import styles from '../styles/teach.module.css';
 import NavBar from '../components/NavBar';
 
 // Temporary data (replace with backend response)
-const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon', points: 120 };
+const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon' };
 
 const CATEGORIES = [
   { value: 'music', label: 'Music' },
@@ -40,16 +40,6 @@ const INITIAL_FORM = {
   description: '',
   format: 'in-person',
 };
-
-// "Sara Moon" -> "SM"
-function getInitials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
-}
 
 function validate(form) {
   const errors = {};
@@ -151,7 +141,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
 
   return (
     <>
-      <NavBar points={currentUser.points} initials={getInitials(currentUser.name)} />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

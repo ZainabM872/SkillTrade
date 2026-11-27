@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "../styles/settings.css";
 import NavBar from "../components/NavBar";
+import { useCurrentUser } from "../user/CurrentUser";
 
 export default function Settings() {
+  const currentUser = useCurrentUser();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -50,7 +52,7 @@ export default function Settings() {
 
   return (
     <div className="settings-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       <main className="settings-main">
         <div className="page-intro">
@@ -179,7 +181,12 @@ export default function Settings() {
           <aside className="account-sidebar">
             <section className="account-card">
               <h2>Your account</h2>
-              <p className="account-email">sara@example.com</p>
+              <p className="account-name">
+                {currentUser?.name ?? "Not signed in"}
+              </p>
+              <p className="account-email">
+                {currentUser?.email ?? "Sign in to view your account email."}
+              </p>
               <p className="account-note">
                 Manage your account details and sign-in options.
               </p>

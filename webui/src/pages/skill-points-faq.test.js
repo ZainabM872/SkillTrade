@@ -71,7 +71,7 @@ test("links to support, balance, rating, and the existing meeting preview", () =
   expect(screen.getByRole("link", { name: "Preview choosing a location" })).toHaveAttribute("href", "/meeting-location");
   searchFor("balance");
   const balance = screen.getByText("Where can I see my balance?").closest("details");
-  expect(within(balance).getByRole("link", { name: "View your profile" })).toHaveAttribute("href", "/profile");
+  expect(within(balance).getByRole("link", { name: "View your points" })).toHaveAttribute("href", "/skill-points");
   searchFor("rating");
-  expect(screen.getByRole("link", { name: "Preview rating a session" })).toHaveAttribute("href", "/rate-session");
+  expect(screen.getByRole("link", { name: "Rate a completed session" })).toHaveAttribute("href", "/rate-session");
 });

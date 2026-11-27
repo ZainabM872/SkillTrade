@@ -1,3 +1,4 @@
+import { normalizeAvailability } from '../services/availability';
 
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -7,11 +8,11 @@ import guitarIcon from '../styles/icons/guitar.svg';
 import skateIcon from '../styles/icons/skate.svg';
 import greyCircle from '../styles/icons/Ellipse-1.svg';
 import whiteCircle from '../styles/icons/Ellipse.svg';
+import { useCurrentUser } from '../user/CurrentUser';
 
 const MOCK_CURRENT_USER = {
-  id: 6,
-  name: 'Sara Moon',
-  points: 120,
+  id: 1,
+  name: 'Alex Test',
   city: 'Calgary'
 };
 
@@ -43,15 +44,6 @@ const SKILL_ROUTE = '/teach';
 const AVAILABILITY_ROUTE = '/teach/availability';
 const MEETING_ROUTE = '/teach/meeting-details';
 
-function getInitials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
-}
-
 function getPoints(minutes) {
   const points = (minutes / 60) * POINTS_PER_HOUR;
   return Number.isInteger(points) ? points : points.toFixed(1);
@@ -71,9 +63,14 @@ function describeFormat(format, city) {
   return 'Not specified';
 }
 
-export default function ReviewListing({
-  currentUser = MOCK_CURRENT_USER
-}) {
+export default function ReviewListing({ currentUser: providedCurrentUser }) {
+  const signedInUser = useCurrentUser();
+  const currentUser = providedCurrentUser ?? {
+    ...MOCK_CURRENT_USER,
+    ...(signedInUser
+      ? { id: signedInUser.userId, name: signedInUser.name }
+      : { name: 'Your name' }),
+  };
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -99,7 +96,7 @@ export default function ReviewListing({
   const listing = {
     ...(skill ?? {}),
     duration: duration ?? null,
-    availability: availability ?? {},
+    availability: normalizeAvailability(availability, duration ?? 60),
     meetingLocations: (meetingLocations ?? []).map((item) => ({
       name: item.name,
       details: item.note ?? item.details ?? ''
@@ -122,7 +119,10 @@ export default function ReviewListing({
     .filter((day) => listing.availability[day]?.length)
     .map((day) => ({
       day,
-      times: listing.availability[day].map(formatTime)
+      intervals: listing.availability[day].map((interval) => ({
+        start: formatTime(interval.start_time),
+        end: formatTime(interval.end_time)
+      }))
     }));
 
   const hasAvailability = availabilityLines.length > 0;
@@ -151,6 +151,7 @@ export default function ReviewListing({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-SkillTrade-Request': '1',
           Accept: 'application/json'
         },
         body: JSON.stringify(payload)
@@ -175,10 +176,7 @@ export default function ReviewListing({
 
   return (
     <>
-      <NavBar
-        points={currentUser.points}
-        initials={getInitials(currentUser.name)}
-      />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>
@@ -291,9 +289,12 @@ export default function ReviewListing({
 
                 {hasAvailability ? (
                   <>
-                    {availabilityLines.map(({ day, times }) => (
+                    {availabilityLines.map(({ day, intervals }) => (
                       <p className={styles.cardText} key={day}>
-                        <strong>{day}:</strong> {times.join(', ')}
+                        <strong>{day}:</strong>{' '}
+                        {intervals
+                          .map(({ start, end }) => `${start} – ${end}`)
+                          .join(', ')}
                       </p>
                     ))}
 
@@ -303,7 +304,7 @@ export default function ReviewListing({
                   </>
                 ) : (
                   <p className={styles.cardText}>
-                    Select your days and save at least one start time.{' '}
+                    Select your days and add at least one availability interval.{' '}
                     <Link className={styles.inlineLink} to={AVAILABILITY_ROUTE} state={{ skill: listing, duration: listing.duration, availability: listing.availability }}>
                       Add availability
                     </Link>

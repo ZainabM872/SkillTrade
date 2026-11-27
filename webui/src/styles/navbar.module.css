@@ -8,20 +8,39 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  height: 70px;
-  padding: 0 max(24px, calc((100% - 1000px) / 2));
+  min-height: 70px;
+  flex-wrap: wrap;
+  column-gap: 22px;
+  padding: 0 max(24px, calc((100% - 1180px) / 2));
   background: #f7f8fc;
   border-bottom: 1px solid var(--nav-border);
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
 }
 
 /* Links: each one sits in a fixed-width slot, so they line up like the design */
+
+.skillText {
+  font-size: large;
+  color: #101828;
+}
+
+.tradeText {
+  color: #6657e8;
+  font-weight: bold;
+  font-size: large;
+}
 
 .navItem {
   display: flex;
   align-items: center;
   flex: none;
-  min-width: 118px;
+  min-width: 0;
+  min-height: 70px;
   height: 100%;
   font-size: 12px;
   font-weight: 500;
@@ -55,7 +74,7 @@
 
 /* Underline under the current page's label */
 .navActive .navLabel::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   right: 0;

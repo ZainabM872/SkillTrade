@@ -39,6 +39,11 @@ import NoShowFAQ from "./pages/noshow-faq";
 import TeachingFAQ from "./pages/teaching-faq";
 import SkillDetail from "./pages/skill-details";
 import UserListing from "./pages/user-listing";
+import { CurrentUserProvider } from "./user/CurrentUser";
+
+import SkillPoints from "./pages/skill-points";
+import { AccountProvider } from "./hooks/AccountSummary";
+import Community from "./pages/community";
 
 function Protected({ children }) {
   return <ProtectedRoute>{children}</ProtectedRoute>;
@@ -47,15 +52,19 @@ function Protected({ children }) {
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
+      <AccountProvider><CurrentUserProvider><Routes>
         {/* Public routes */}
         <Route path="/" element={<Intro />} />
         <Route path="/login" element={<Intro startAtLogin />} />
+        <Route path="/skill-points" element={<SkillPoints />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/moderation" element={<Community />} />
+        <Route path="/administration" element={<Community />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/guidelines" element={<Guidelines />} />
         <Route path="/reliability-faq" element={<ReliabilityFaq />} />
         <Route path="/skill-points-faq" element={<SkillPointsFaq />} />
-        <Route path="/points" element={<Navigate to="/skill-points-faq" replace />} />
+        <Route path="/points" element={<Navigate to="/skill-points" replace />} />
         <Route path="/reliability" element={<Navigate to="/reliability-faq" replace />} />
         <Route path="/help" element={<Help />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -92,7 +101,7 @@ function App() {
         <Route path="/mylisting/:listingId" element={<Protected><UserListing /></Protected>} />
         <Route path="/change-password" element={<Protected><ChangePassword /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      </Routes></CurrentUserProvider></AccountProvider>
     </BrowserRouter>
   );
 }

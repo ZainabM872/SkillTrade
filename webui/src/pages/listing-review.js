@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 import { useCallback } from "react";
 import "../styles/listing-review.css";
 
@@ -22,7 +23,7 @@ const ReviewListing = () => {
       <div className="pointsFaqFilter120Po" onClick={onHomeTextClick}>
         <img className="iconSparkle" alt="" />
         <div className="points" onClick={onHomeTextClick}>
-          120 points
+          <LivePoints />
         </div>
       </div>
       <img
