@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 
 import React, { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
@@ -47,7 +48,7 @@ export default function ResetPassword() {
           <div className="reset-header-actions">
             <Link className="reset-points" to="/profile">
               <span aria-hidden="true">✦</span>
-              <span>120 points</span>
+              <span><LivePoints /></span>
             </Link>
 
             <Link

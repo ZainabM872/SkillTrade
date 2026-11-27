@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "../styles/explore.css";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import NavBar from "../components/NavBar";
 
 const MODES = [
@@ -163,8 +163,8 @@ export default function Explore() {
         ) : visible.length > 0 ? (
           <div className="explore-grid">
             {visible.map((s) => (
+              <article className="explore-card-group" key={s.listing_id}>
               <button
-                key={s.listing_id}
                 type="button"
                 className="explore-card"
                 aria-label={`Book ${s.title}`}
@@ -193,10 +193,13 @@ export default function Explore() {
                       : "Online or in person"}
                 </span>
                 <span className="explore-card-rating">{s.description}</span>
+                <span className="explore-card-rating">{s.review_count ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)` : "No ratings yet"}</span>
                 <span className="explore-card-price">
                   {s.duration_minutes} minutes · {s.point_cost} points
                 </span>
               </button>
+              <Link className="explore-report-link" to={`/community?type=listing&id=${s.listing_id}`} aria-label={`Report listing: ${s.title}`}>Report listing</Link>
+              </article>
             ))}
           </div>
         ) : (

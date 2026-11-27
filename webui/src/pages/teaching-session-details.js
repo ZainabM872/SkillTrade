@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 
 import React, { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -49,7 +50,7 @@ export default function TeachingSessionDetails() {
         <div className="ts-header-actions">
           <Link to="/profile" className="ts-points">
             <span aria-hidden="true">✦</span>
-            <span>120 points</span>
+            <span><LivePoints /></span>
           </Link>
           <Link
             to="/sessions"

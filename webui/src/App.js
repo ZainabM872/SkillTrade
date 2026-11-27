@@ -38,12 +38,20 @@ import TeachingFAQ from "./pages/teaching-faq";
 import SkillDetail from "./pages/skill-details";
 import UserListing from "./pages/user-listing";
 
+import SkillPoints from "./pages/skill-points";
+import { AccountProvider } from "./hooks/AccountSummary";
+import Community from "./pages/community";
+
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
+      <AccountProvider><Routes>
         <Route path="/" element={<Intro />} />
         <Route path="/login" element={<Intro startAtLogin />} />
+        <Route path="/skill-points" element={<SkillPoints />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/moderation" element={<Community />} />
+        <Route path="/administration" element={<Community />} />
         <Route path="/booking" element={<Booking />} />
         <Route path="/sessions" element={<Sessions />} />
         <Route path="/sessions/:id" element={<SessionDetails />} />
@@ -60,7 +68,7 @@ function App() {
         <Route path="/skill-points-faq" element={<SkillPointsFaq />} />
         <Route
           path="/points"
-          element={<Navigate to="/skill-points-faq" replace />}
+          element={<Navigate to="/skill-points" replace />}
         />
         <Route path="/reliability" element={<Navigate to="/reliability-faq" replace />} />
         <Route path="/help" element={<Help />} />
@@ -97,7 +105,7 @@ function App() {
         <Route path="/mylisting/:listingId" element={<UserListing />} />
         <Route path="/teach/meeting-details" element={<TeachingLocations />} />
 
-      </Routes>
+      </Routes></AccountProvider>
     </BrowserRouter>
   );
 }
