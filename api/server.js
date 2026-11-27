@@ -82,7 +82,7 @@ function readRequestBody(req) {
 async function getListings(res) {
   try {
     const result = await pool.query(`
-      SELECT l.listing_id, l.title, l.description, l.session_mode,
+      SELECT l.listing_id, l.title, l.description, l.difficulty, l.session_mode,
              l.duration_minutes, l.point_cost, u.name AS teacher_name,
              c.name AS category, ratings.average_rating,
              (SELECT count(*)::int FROM skilltrade.reviews rv WHERE rv.reviewee_id=u.user_id AND rv.status='visible') AS review_count
@@ -240,7 +240,7 @@ async function createListing(req, res) {
       );
     }
 
-    // Save recurring weekly availability.
+    // Save recurring weekly availability intervals.
     for (const [day, times] of Object.entries(availability)) {
       const dayNumber = DAY_NUMBERS[day];
 

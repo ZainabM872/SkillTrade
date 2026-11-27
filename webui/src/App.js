@@ -37,6 +37,7 @@ import NoShowFAQ from "./pages/noshow-faq";
 import TeachingFAQ from "./pages/teaching-faq";
 import SkillDetail from "./pages/skill-details";
 import UserListing from "./pages/user-listing";
+import { CurrentUserProvider } from "./user/CurrentUser";
 
 import SkillPoints from "./pages/skill-points";
 import { AccountProvider } from "./hooks/AccountSummary";
@@ -45,7 +46,7 @@ import Community from "./pages/community";
 function App() {
   return (
     <BrowserRouter>
-      <AccountProvider><Routes>
+      <AccountProvider><CurrentUserProvider><Routes>
         <Route path="/" element={<Intro />} />
         <Route path="/login" element={<Intro startAtLogin />} />
         <Route path="/skill-points" element={<SkillPoints />} />
@@ -105,7 +106,7 @@ function App() {
         <Route path="/mylisting/:listingId" element={<UserListing />} />
         <Route path="/teach/meeting-details" element={<TeachingLocations />} />
 
-      </Routes></AccountProvider>
+      </Routes></CurrentUserProvider></AccountProvider>
     </BrowserRouter>
   );
 }

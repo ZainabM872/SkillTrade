@@ -140,7 +140,7 @@ function RatingPage({ sessionId }) {
   if (loading || loadError || !session) {
     return (
       <div className="rate-session-page">
-        <NavBar initials="SM" points={120} />
+        <NavBar />
         <main className="rs-main">
           <Link className="flow-back" to={returnPath} state={returnState} aria-label={returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}>← {returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}</Link>
           <div className="rs-heading"><p className="eyebrow">A MOMENT TO REFLECT</p><h1>Rate your session</h1></div>
@@ -167,7 +167,7 @@ function RatingPage({ sessionId }) {
 
   return (
     <div className="rate-session-page">
-      <NavBar initials="SM" points={120} />
+      <NavBar />
 
       <main className="rs-main">
         <Link className="flow-back" to="/help">Help</Link>
