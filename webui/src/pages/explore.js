@@ -1,19 +1,23 @@
-import React, { useEffect, useState } from "react";
-import "../styles/explore.css";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import NavBar from "../components/NavBar";
-
-const MODES = [
-  { value: "all", label: "All" },
-  { value: "in-person", label: "In person" },
-  { value: "online", label: "Online" },
-];
+import "../styles/explore.css";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import Filters from "./filters";
 
 export default function Explore() {
   const navigate = useNavigate();
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // "Show matching skills": close the popup and open Explore with the chosen filters
+  const location = useLocation();
+  const [filters, setFilters] = useState(location.state?.filters ?? {});
+
+  const handleApplyFilters = (values) => {
+    setFilters(values);
+    setShowFilters(false);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,30 +50,59 @@ export default function Explore() {
     ...new Set(skills.map((s) => s.category).filter(Boolean)),
   ];
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(location.state?.query ?? "");
   const [category, setCategory] = useState("All");
-  const [mode, setMode] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
-
+  //true if a filter is changed from default
   const q = query.trim().toLowerCase();
-  const visible = skills.filter(
-    (s) =>
-      (category === "All" || s.category === category) &&
-      (mode === "all" ||
-        s.session_mode === "both" ||
-        s.session_mode === mode.replace("-", "_")) &&
-      (!q ||
-        `${s.title} ${s.teacher_name} ${s.category || ""}`
-          .toLowerCase()
-          .includes(q)),
-  );
+
+  //true if a filter is changed from default
+  const isSet = (value, anyLabel) => value && value !== anyLabel;
+
+  const visible = skills.filter((s) => {
+    if (category !== "All" && s.category !== category) return false;
+
+    if (
+      q &&
+      !`${s.title} ${s.teacher_name} ${s.category || ""}`
+        .toLowerCase()
+        .includes(q)
+    )
+      return false;
+
+    // "In person" and "Online" also include listings offered both ways
+    const type = filters.sessionType;
+    if (type === "In person" && s.session_mode === "online") return false;
+    if (type === "Online" && s.session_mode === "in_person") return false;
+    if (type === "Both" && s.session_mode !== "both") return false;
+
+    if (
+      isSet(filters.difficulty, "Any level") &&
+      s.difficulty?.toLowerCase() !== filters.difficulty.toLowerCase()
+    )
+      return false;
+
+    // "15 points" becomes 15 (data type)
+    if (
+      isSet(filters.points, "Any cost") &&
+      Number(s.point_cost) > parseFloat(filters.points)
+    )
+      return false;
+
+    // "60 minutes" becomes 60 (data type)
+    if (
+      isSet(filters.duration, "Any duration") &&
+      Number(s.duration_minutes) !== parseFloat(filters.duration)
+    )
+      return false;
+
+    return true;
+  });
 
   return (
-    <main className="explore-root">
-      {}
-      <div className="explore-nav-wrap">
-        <NavBar points={150} initials="SM" />
-      </div>
+    <main>
+      {/* top banner: identical to the home page */}
+      <NavBar />
 
       <div className="explore-page">
         {/* heading */}
@@ -99,35 +132,14 @@ export default function Explore() {
 
           <button
             type="button"
-            className={`explore-filters-btn${showFilters ? " is-open" : ""}`}
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters((open) => !open)}
+            className="wrapper-2"
+            aria-haspopup="dialog"
+            onClick={() => setShowFilters(true)}
           >
-            <span className="explore-filter-icon" aria-hidden="true" />
-            Filters
+            <span className="filter-icon" />
+            <span className="text-c">Filters</span>
           </button>
         </form>
-
-        {showFilters && (
-          <div
-            className="explore-filter-panel"
-            role="group"
-            aria-label="Filter by format"
-          >
-            <span className="explore-filter-label">Format</span>
-            {MODES.map((m) => (
-              <button
-                key={m.value}
-                type="button"
-                className={`explore-chip${mode === m.value ? " is-selected" : ""}`}
-                aria-pressed={mode === m.value}
-                onClick={() => setMode(m.value)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* category pills */}
         <div className="explore-pills" role="group" aria-label="Categories">
@@ -228,6 +240,15 @@ export default function Explore() {
           </button>
         </section>
       </div>
+
+      {/* Filters popup */}
+      {showFilters && (
+        <Filters
+          initial={filters} // CHANGE 8 (NEW): lets the popup remember its choices
+          onClose={() => setShowFilters(false)}
+          onApply={handleApplyFilters}
+        />
+      )}
     </main>
   );
 }

@@ -129,5 +129,5 @@ test("returning from Teaching locations restores the teammate's existing availab
   userEvent.click(screen.getByRole("link", { name: "Back to profile" }));
   expect(screen.getByRole("button", { name: "90 minutes" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Tue" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("button", { name: "Remove 2:00 PM on Tue" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Remove 2:00 PM to 3:30 PM on Tue" })).toBeInTheDocument();
 });
