@@ -2,14 +2,15 @@ import { Link, NavLink } from "react-router-dom";
 import styles from "../styles/navbar.module.css";
 import Bell from "../styles/icons/Notification.svg";
 import Sparkle from "../styles/icons/NavBar-Sparkle.svg";
+import { getUserInitials, useCurrentUser } from "../user/CurrentUser";
 
 const NAV_LINKS = [
   {
     to: "/",
     label: (
       <>
-        <span className="skill-text">skill</span>
-        <span className="trade-text">Trade</span>
+        <span className={styles.skillText}>skill</span>
+        <span className={styles.tradeText}>Trade</span>
       </>
     ),
     end: true,
@@ -20,8 +21,9 @@ const NAV_LINKS = [
   { to: "/teach", label: "Teach a skill" },
 ];
 
-// The points and initials attributed to the account can be entered as parameters
-export default function NavBar({ points = 0, initials = "" }) {
+export default function NavBar() {
+  const currentUser = useCurrentUser();
+
   return (
     <div className={styles.headerRow}>
       {NAV_LINKS.map(({ to, label, end }) => (
@@ -39,7 +41,9 @@ export default function NavBar({ points = 0, initials = "" }) {
 
       <div className={styles.pointsFaq}>
         <img className={styles.sparkleIcon} src={Sparkle} alt="" />
-        <span className={styles.pointsBalance}>{points} points</span>
+        <span className={styles.pointsBalance}>
+          {currentUser ? currentUser.points : "—"} points
+        </span>
       </div>
 
       <div className={styles.headerActions}>
@@ -52,7 +56,9 @@ export default function NavBar({ points = 0, initials = "" }) {
         </Link>
 
         <Link to="/profile" className={styles.profileButton} aria-label="Your profile">
-          <span className={styles.profileInitials}>{initials}</span>
+          <span className={styles.profileInitials}>
+            {currentUser ? getUserInitials(currentUser.name) : ""}
+          </span>
         </Link>
       </div>
     </div>

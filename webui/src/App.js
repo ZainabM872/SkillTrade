@@ -37,67 +37,69 @@ import NoShowFAQ from "./pages/noshow-faq";
 import TeachingFAQ from "./pages/teaching-faq";
 import SkillDetail from "./pages/skill-details";
 import UserListing from "./pages/user-listing";
+import { CurrentUserProvider } from "./user/CurrentUser";
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Intro />} />
-        <Route path="/login" element={<Intro startAtLogin />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="/sessions" element={<Sessions />} />
-        <Route path="/sessions/:id" element={<SessionDetails />} />
-        <Route path="/teach" element={<Teach />} />
-        <Route path="/teach/availability" element={<Availability />} />
-        <Route path="/teach/review-listing" element={<ReviewListing />} />
-        <Route path="/notifications" element={<Notifications />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/guidelines" element={<Guidelines />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/teaching-locations" element={<TeachingLocations />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/reliability-faq" element={<ReliabilityFaq />} />
-        <Route path="/skill-points-faq" element={<SkillPointsFaq />} />
-        <Route
-          path="/points"
-          element={<Navigate to="/skill-points-faq" replace />}
-        />
-        <Route path="/reliability" element={<Navigate to="/reliability-faq" replace />} />
-        <Route path="/help" element={<Help />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/reset-sent" element={<ResetSent />} />
-        <Route path="/support-sent" element={<SupportSent />} />
-        <Route path="/contact-support" element={<ContactSupport />} />
-        <Route
-          path="/teaching-session-details"
-          element={<TeachingSessionDetails />}
-        />
-        <Route path="/session-started" element={<SessionStarted />} />
-        <Route path="/arrived" element={<Arrived />} />
-        <Route path="/meeting-location" element={<MeetingLocation />} />
-        <Route path="/location-shared" element={<LocationShared />} />
-        <Route path="/rate-session" element={<RateSession />} />
-        <Route
-          path="/completed-session-details"
-          element={<CompletedSessionDetails />}
-        />{" "}
-        <Route path="/sessions" element={<Sessions />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="/sessions" element={<Sessions />} />
-        <Route path="/sessions/:id" element={<SessionDetails />} />
-        <Route path="/teach" element={<Teach />} />
-        <Route path="/teach/availability" element={<Availability />} />
-        <Route path="/homepage" element={<Home />} />
-        <Route path="/explore" element={<Explore />} />
-        <Route path="/booking-faq" element={<BookingFAQ />} />
-        <Route path="/cancellation-faq" element={<CancellationFAQ />} />
-        <Route path="/noshow-faq" element={<NoShowFAQ />} />
-        <Route path="/teaching-faq" element={<TeachingFAQ />} />
-        <Route path="/skills/:skillId" element={<SkillDetail />} />
-        <Route path="/mylisting/:listingId" element={<UserListing />} />
-        <Route path="/teach/meeting-details" element={<TeachingLocations />} />
-
-      </Routes>
+      <CurrentUserProvider>
+        <Routes>
+          <Route path="/" element={<Intro />} />
+          <Route path="/login" element={<Intro startAtLogin />} />
+          <Route path="/booking" element={<Booking />} />
+          <Route path="/sessions" element={<Sessions />} />
+          <Route path="/sessions/:id" element={<SessionDetails />} />
+          <Route path="/teach" element={<Teach />} />
+          <Route path="/teach/availability" element={<Availability />} />
+          <Route path="/teach/review-listing" element={<ReviewListing />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/guidelines" element={<Guidelines />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/teaching-locations" element={<TeachingLocations />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/reliability-faq" element={<ReliabilityFaq />} />
+          <Route path="/skill-points-faq" element={<SkillPointsFaq />} />
+          <Route
+            path="/points"
+            element={<Navigate to="/skill-points-faq" replace />}
+          />
+          <Route path="/reliability" element={<Navigate to="/reliability-faq" replace />} />
+          <Route path="/help" element={<Help />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/reset-sent" element={<ResetSent />} />
+          <Route path="/support-sent" element={<SupportSent />} />
+          <Route path="/contact-support" element={<ContactSupport />} />
+          <Route
+            path="/teaching-session-details"
+            element={<TeachingSessionDetails />}
+          />
+          <Route path="/session-started" element={<SessionStarted />} />
+          <Route path="/arrived" element={<Arrived />} />
+          <Route path="/meeting-location" element={<MeetingLocation />} />
+          <Route path="/location-shared" element={<LocationShared />} />
+          <Route path="/rate-session" element={<RateSession />} />
+          <Route
+            path="/completed-session-details"
+            element={<CompletedSessionDetails />}
+          />{" "}
+          <Route path="/sessions" element={<Sessions />} />
+          <Route path="/booking" element={<Booking />} />
+          <Route path="/sessions" element={<Sessions />} />
+          <Route path="/sessions/:id" element={<SessionDetails />} />
+          <Route path="/teach" element={<Teach />} />
+          <Route path="/teach/availability" element={<Availability />} />
+          <Route path="/homepage" element={<Home />} />
+          <Route path="/explore" element={<Explore />} />
+          <Route path="/booking-faq" element={<BookingFAQ />} />
+          <Route path="/cancellation-faq" element={<CancellationFAQ />} />
+          <Route path="/noshow-faq" element={<NoShowFAQ />} />
+          <Route path="/teaching-faq" element={<TeachingFAQ />} />
+          <Route path="/skills/:skillId" element={<SkillDetail />} />
+          <Route path="/mylisting/:listingId" element={<UserListing />} />
+          <Route path="/teach/meeting-details" element={<TeachingLocations />} />
+        </Routes>
+      </CurrentUserProvider>
     </BrowserRouter>
   );
 }

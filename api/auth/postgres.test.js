@@ -61,7 +61,9 @@ test('PostgreSQL: login, rate, restart handlers, read, edit, logout', {
   assert.equal(details.session.skill, 'Photography basics');
   await request('/api/sessions/1/rating', 'PUT', { rating: 5, comment: 'Persisted feedback' });
   restartHandlers();
-  assert.equal((await request('/api/auth/me')).user.userId, '2');
+  const currentUser = await request('/api/auth/me');
+  assert.equal(currentUser.user.userId, '2');
+  assert.equal(typeof currentUser.user.points, 'number');
   assert.equal((await request('/api/sessions/1/rating')).review.comment, 'Persisted feedback');
   await request('/api/sessions/1/rating', 'PUT', { rating: 4, comment: 'Edited feedback' });
   const stored = await pool.query('SELECT rating, comment FROM skilltrade.reviews WHERE session_id=1 AND reviewer_id=2');
