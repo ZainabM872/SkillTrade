@@ -19,6 +19,7 @@ import ContactSupport from "./pages/contact-support";
 import TeachingSessionDetails from "./pages/teaching-session-details";
 import CompletedSessionDetails from "./pages/completed-session-details";
 import TeachingLocations from "./pages/teaching-locations";
+import ChangePassword from "./pages/change-password";
 
 import RateSession from "./pages/rate-session";
 import LocationShared from "./pages/location-shared";
@@ -89,7 +90,7 @@ function App() {
         <Route path="/completed-session-details" element={<Protected><CompletedSessionDetails /></Protected>} />
         <Route path="/skills/:skillId" element={<Protected><SkillDetail /></Protected>} />
         <Route path="/mylisting/:listingId" element={<Protected><UserListing /></Protected>} />
-
+        <Route path="/change-password" element={<Protected><ChangePassword /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
