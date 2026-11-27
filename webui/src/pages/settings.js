@@ -186,7 +186,7 @@ export default function Settings() {
             </section>
 
             <section className="account-actions">
-              <Link className="secondary-button" to="/reset-password">
+              <Link className="secondary-button" to="/change-password">
                 Change password
               </Link>
 
