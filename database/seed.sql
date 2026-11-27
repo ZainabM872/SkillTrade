@@ -21,9 +21,13 @@ INSERT INTO settings (user_id) SELECT user_id FROM users;
 
 -- Create the catagories
 INSERT INTO categories (category_id, name) VALUES
- (1, 'Photography'),
- (2, 'Music'),
- (3, 'Art');
+ (1, 'Music'),
+ (2, 'Sports & movement'),
+ (3, 'Food & drink'),;
+ (4, 'Art'),
+ (5, 'Languages'),
+ (6, 'Technology'),
+ (7, 'Other');
 
 -- Create Tags for listing
 INSERT INTO tags (tag_id, name) VALUES
