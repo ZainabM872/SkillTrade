@@ -6,7 +6,7 @@ import NavBar from "../components/NavBar";
 // Temporary data (replace with backend response)
 
 // Current user logged in (used for the nav bar)
-const MOCK_CURRENT_USER = { id: "usr_001", name: "Sara Moon", points: 120 };
+const MOCK_CURRENT_USER = { id: "usr_001", name: "Sara Moon" };
 
 // Each notification has a title, a message, and a button that goes somewhere.
 const MOCK_NOTIFICATIONS = [
@@ -35,16 +35,6 @@ async function fetchNotifications(userId) {
   );
 }
 
-// "Sara Moon" -> "SM"
-function getInitials(name = "") {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join("");
-}
-
 export default function Notifications({ currentUser = MOCK_CURRENT_USER }) {
   const userId = currentUser.id;
   const [notifications, setNotifications] = useState([]);
@@ -64,10 +54,7 @@ export default function Notifications({ currentUser = MOCK_CURRENT_USER }) {
 
   return (
     <>
-      <NavBar
-        points={currentUser.points}
-        initials={getInitials(currentUser.name)}
-      />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

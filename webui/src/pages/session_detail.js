@@ -1,110 +1,22 @@
+import { fetchSession, cancelSession, sessionApi } from "../services/sessions";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import styles from "../styles/sessionDetails.module.css";
 import PopupStyles from "../styles/cancel_reschedule.module.css";
 import NavBar from "../components/NavBar";
-import guitarIcon from "../styles/icons/guitar.svg";
-import skateIcon from "../styles/icons/skate.svg";
 import greyCircle from "../styles/icons/Ellipse-1.svg"; // change to your file names
 import whiteCircle from "../styles/icons/Ellipse.svg";
 import Sparkle from "../styles/icons/Sparkle.svg";
 import Cancel from "../styles/icons/Cancel_Button.svg";
 
-// Temporary data (replace with backend response)
-
-// Current id of the user logged in
-const MOCK_CURRENT_USER = { id: "usr_001", name: "Sara Moon", points: 120 };
-
-// Booking is always for a specific listing: /booking/:listingId
-const BOOKING_ROUTE = "/booking";
-const bookingPath = (listingId) => `${BOOKING_ROUTE}/${listingId}`;
-// path after cancelling
-const SESSIONS_ROUTE = "/sessions";
-
-// Details for each session. The ids match the sessions on the Sessions page,
-// so "View session" opens the right one at /sessions/:id.
-// Each session also carries the listingId it was booked from, so rescheduling
-// can open the booking page for that same listing.
-const MOCK_SESSIONS = [
-  {
-    id: "ses_001",
-    listingId: "lst_001",
-    status: "confirmed",
-    title: "Acoustic guitar",
-    icon: guitarIcon,
-    category: { id: "music", label: "Music" },
-    teacher: {
-      id: "usr_002",
-      name: "Alex Morgan",
-      rating: 4.9,
-      reliability: 96,
-    },
-    learner: {
-      id: "usr_001",
-      name: "Sara Moon",
-      rating: 5.0,
-      reliability: 100,
-    },
-    startsAt: "2026-11-15T11:00:00",
-    endsAt: "2026-11-15T12:00:00",
-    location: "Community centre lobby · Calgary",
-    meetingInstructions: "Meet by the reception desk in the lobby.",
-    durationMinutes: 60,
-    points: 15,
-  },
-  {
-    id: "ses_002",
-    listingId: "lst_002",
-    status: "confirmed",
-    title: "Skating basics",
-    icon: skateIcon,
-    category: { id: "sports", label: "Sports & Movement" },
-    teacher: { id: "usr_001", name: "Sara Moon", rating: 4.8, reliability: 98 },
-    learner: {
-      id: "usr_004",
-      name: "Jordan Lee",
-      rating: 4.7,
-      reliability: 92,
-    },
-    startsAt: "2026-11-15T11:00:00",
-    endsAt: "2026-11-15T12:00:00",
-    location: "Community centre lobby · Calgary",
-    meetingInstructions:
-      "Meet at the rink entrance. Wear warm layers and bring gloves.",
-    durationMinutes: 60,
-    points: 15,
-  },
-];
-
-// One session by id, or null if it doesn't exist or the user isn't part of it.
-// Real version: GET /api/sessions/:id
-async function fetchSession(sessionId, userId) {
-  const session = MOCK_SESSIONS.find(
-    (s) =>
-      s.id === sessionId &&
-      (s.teacher.id === userId || s.learner.id === userId),
-  );
-  return new Promise((resolve) =>
-    setTimeout(() => resolve(session ?? null), 300),
-  );
-}
-
-// Marks a session as cancelled.
-// Real version: POST /api/sessions/:id/cancel
-async function cancelSession(sessionId) {
-  const session = MOCK_SESSIONS.find((s) => s.id === sessionId);
-  return new Promise((resolve) =>
-    setTimeout(() => {
-      if (session) session.status = "cancelled";
-      resolve();
-    }, 300),
-  );
-}
+const SESSIONS_ROUTE = '/sessions';
+const bookingPath = listingId => `/booking?listing=${listingId}`;
 
 const ROLE_LABELS = { learning: "Learning", teaching: "Teaching" };
 const STATUS_LABELS = {
   confirmed: "Confirmed",
   pending: "Pending",
+  requested: "Requested",
   cancelled: "Cancelled",
   completed: "Completed",
 };
@@ -130,16 +42,6 @@ function formatWhen(startsAt, endsAt) {
   const from = start.toLocaleTimeString("en-US", TIME_OPTIONS);
   const to = end.toLocaleTimeString("en-US", TIME_OPTIONS);
   return `${date} · ${from}–${to}`;
-}
-
-// Adds the user's role and the other person in the session.
-function withRole(session, userId) {
-  const isTeaching = session.teacher.id === userId;
-  return {
-    ...session,
-    role: isTeaching ? "teaching" : "learning",
-    otherPerson: isTeaching ? session.learner : session.teacher,
-  };
 }
 
 // "Alex Morgan · ★ 4.9 · 96% reliable" (rating and reliability are skipped if missing)
@@ -243,9 +145,8 @@ function Modal({
 
 /* ---------- Page ---------- */
 
-export default function SessionDetails({ currentUser = MOCK_CURRENT_USER }) {
+export default function SessionDetails() {
   const { id } = useParams();
-  const userId = currentUser.id;
   const [session, setSession] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -253,24 +154,21 @@ export default function SessionDetails({ currentUser = MOCK_CURRENT_USER }) {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    fetchSession(id, userId)
+    fetchSession(id)
       .then(
         (data) =>
-          !cancelled && setSession(data ? withRole(data, userId) : null),
+          !cancelled && setSession(data),
       )
       .catch((err) => !cancelled && setError(err))
       .finally(() => !cancelled && setIsLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [id, userId]);
+  }, [id]);
 
   return (
     <>
-      <NavBar
-        points={currentUser.points}
-        initials={getInitials(currentUser.name)}
-      />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>
@@ -289,14 +187,14 @@ export default function SessionDetails({ currentUser = MOCK_CURRENT_USER }) {
             </p>
           )}
 
-          {session && <SessionContent session={session} />}
+          {session && <SessionContent session={session} onUpdated={async () => setSession(await fetchSession(id))} />}
         </div>
       </main>
     </>
   );
 }
 
-function SessionContent({ session }) {
+function SessionContent({ session, onUpdated }) {
   const {
     listingId,
     title,
@@ -317,6 +215,9 @@ function SessionContent({ session }) {
   const [openModal, setOpenModal] = useState(null); // 'reschedule' | 'cancel' | null
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
+  const [acceptError, setAcceptError] = useState("");
+  const [accepting, setAccepting] = useState(false);
+  const [meetingLink, setMeetingLink] = useState(session.meetingLink || "");
 
   // Arrival, location sharing, reschedule and cancel only make sense for confirmed sessions.
   const isConfirmed = status === "confirmed";
@@ -326,13 +227,13 @@ function SessionContent({ session }) {
       initials: getInitials(otherPerson.name), role: role === "teaching" ? "Learner" : "Teacher",
       skill: title, placeName: location || "Location to be confirmed", mapSubtitle: "Session meeting spot",
       landmark: "Meeting spot", mapLabel: "MEETUP", durationMinutes, points,
-      format: "In person", returnPath: `/sessions/${session.id}`, ratingId: session.id,
+      session_id: session.id, format: session.mode === "online" ? "Online" : "In person", returnPath: `/sessions/${session.id}`, sessionId: session.id,
     },
     instructions: meetingInstructions || "Check the session meeting instructions.",
   };
   // A session that has already ended can't be rescheduled or cancelled.
   const isPast = new Date(endsAt) < new Date();
-  const canChangePlans = isConfirmed && !isPast;
+  const canChangePlans = ["confirmed", "requested"].includes(status) && !isPast;
 
   const closeModal = () => {
     if (isCancelling) return; // don't close while the cancellation is being sent
@@ -343,7 +244,7 @@ function SessionContent({ session }) {
   // "Choose date & time": go to the booking page for this session's listing,
   // passing the session's details so the booking page can show them
   const handleReschedule = () => {
-    navigate(bookingPath(listingId), {
+    navigate(`${bookingPath(listingId)}&reschedule=${session.id}`, {
       state: {
         rescheduleSessionId: session.id,
         rescheduleSession: {
@@ -388,7 +289,7 @@ function SessionContent({ session }) {
       </header>
 
       <div className={styles.layout}>
-        {/* TODO: hook the buttons up to the backend */}
+        {/* Actions use this saved database session. */}
         <section className={`${styles.card} ${styles.mainCard}`}>
           <div className={styles.banner}>
             <img className={styles.bannerGrey} src={greyCircle} alt="" />
@@ -413,6 +314,17 @@ function SessionContent({ session }) {
           </div>
 
           <div className={styles.actions}>
+            {acceptError && <p role="alert">{acceptError}</p>}
+            {session.canAccept && <div>
+              {session.mode === 'online' && <label>HTTPS meeting link <input type="url" value={meetingLink} onChange={event => setMeetingLink(event.target.value)} /></label>}
+              <button className={styles.primaryButton} disabled={accepting} onClick={async () => {
+                setAccepting(true); setAcceptError('');
+                try { await sessionApi(`/api/sessions/${session.id}/accept`, 'POST', session.mode === 'online' ? {meetingLink} : {}); await onUpdated(); }
+                catch(problem) {setAcceptError(problem.message);} finally {setAccepting(false);}
+              }}>{accepting ? 'Accepting…' : 'Accept session request'}</button>
+            </div>}
+            {isConfirmed && <Link className={styles.primaryButton} to={`/session-started?sessionId=${session.id}`}>Complete session &amp; points</Link>}
+            {session.meetingLink && <a className={styles.secondaryButton} href={session.meetingLink} target="_blank" rel="noreferrer">Join online session</a>}
             <button
               type="button"
               className={styles.primaryButton}
@@ -438,7 +350,7 @@ function SessionContent({ session }) {
           <p className={styles.sideText}>
             {isPast
               ? "This session has already taken place, so it can no longer be rescheduled or cancelled."
-              : "Need to make a change? Give your learning partner at least 48 hours’ notice."}
+              : "Need to make a change? Let your learning partner know as early as possible."}
           </p>
 
           <div className={styles.sideActions}>
@@ -460,9 +372,7 @@ function SessionContent({ session }) {
             >
               Cancel session
             </button>
-            <button type="button" className={styles.secondaryButton}>
-              Report a problem
-            </button>
+            <Link to={`/community?type=listing&id=${listingId}`} className={styles.secondaryButton}>Report listing</Link>
           </div>
 
           <a className={styles.textLink} href="/reliability-faq">
@@ -484,7 +394,7 @@ function SessionContent({ session }) {
       {openModal === "cancel" && (
         <Modal
           title="Cancel this session?"
-          description="Please give your learning partner at least 48 hours’ notice. The session will be marked cancelled."
+          description="The session will be marked cancelled. No points have been charged."
           actionLabel={isCancelling ? "Cancelling…" : "Confirm cancellation"}
           onAction={handleCancel}
           onClose={closeModal}

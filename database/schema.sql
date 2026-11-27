@@ -20,7 +20,7 @@ CREATE TABLE users (
     role VARCHAR(10) NOT NULL CHECK (role IN ('student','moderator','admin')),
     bio TEXT,
     account_status VARCHAR(12) NOT NULL DEFAULT 'active' CHECK (account_status IN ('active','restricted','deactivated')),
-    point_balance INT NOT NULL DEFAULT 0 CHECK (point_balance >= 0),
+    point_balance NUMERIC(12,1) NOT NULL DEFAULT 0 CHECK (point_balance >= 0),
     created_at timestamptz NOT NULL DEFAULT now()
 );
 -- all emails must be unique 'A=a'
@@ -235,15 +235,25 @@ CREATE TABLE notifications(
     RAISE EXCEPTION 'Teacher, learner, listing and cost cannot change after booking';
    END IF;
 
-    -- 4. Length of the session must match the listing length
-    IF NEW.end_time - NEW.start_time <> l.duration_minutes * interval '1 minute' THEN
-      RAISE EXCEPTION 'Session length must match the listing duration';
+    -- 4. New bookings use the listing duration. Saved bookings keep their agreed
+    -- length, even if the teacher later changes the listing. Rescheduling may
+    -- move the time, but cannot silently change the length of that agreement.
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.end_time - NEW.start_time <> l.duration_minutes * interval '1 minute' THEN
+            RAISE EXCEPTION 'Session length must match the listing duration';
+        END IF;
+    ELSIF NEW.end_time - NEW.start_time <> OLD.end_time - OLD.start_time THEN
+        RAISE EXCEPTION 'Agreed session duration cannot change after booking';
     END IF;
 
-    -- 5. Mode must be one the listing offers (insert and update)
-    IF (NEW.mode = 'online'    AND l.session_mode = 'in_person')
-    OR (NEW.mode = 'in_person' AND l.session_mode = 'online') THEN
-        RAISE EXCEPTION 'Session mode is not offered by this listing';
+    -- 5. Check the current offer when creating a booking or changing its mode.
+    -- A status update (accept, cancel, complete) must not invalidate an already
+    -- agreed mode just because the listing has since changed.
+    IF TG_OP = 'INSERT' OR NEW.mode IS DISTINCT FROM OLD.mode THEN
+        IF (NEW.mode = 'online' AND l.session_mode = 'in_person')
+        OR (NEW.mode = 'in_person' AND l.session_mode = 'online') THEN
+            RAISE EXCEPTION 'Session mode is not offered by this listing';
+        END IF;
     END IF;
 
     -- 6. Decide if the double booking check is needed
@@ -358,7 +368,7 @@ CREATE TABLE point_transactions (
  session_id bigint REFERENCES sessions(session_id),
  from_user_id bigint REFERENCES users(user_id),
  to_user_id bigint REFERENCES users(user_id),
- amount integer NOT NULL CHECK (amount > 0),
+ amount numeric(12,1) NOT NULL CHECK (amount > 0),
  type varchar(10) NOT NULL CHECK (type IN ('session','grant','reversal')),
  reverses_id bigint UNIQUE REFERENCES point_transactions(transaction_id),
  idempotency_key varchar(120) NOT NULL UNIQUE,
@@ -538,8 +548,21 @@ CREATE TRIGGER ledger_no_edits BEFORE UPDATE OR DELETE ON point_transactions FOR
 CREATE VIEW point_balance_audit AS
  SELECT u.user_id,u.point_balance,
  coalesce((SELECT sum(CASE WHEN p.to_user_id=u.user_id THEN p.amount ELSE -p.amount END)
- FROM point_transactions p WHERE u.user_id IN (p.from_user_id,p.to_user_id)),0)::bigint AS ledger_balance
+ FROM point_transactions p WHERE u.user_id IN (p.from_user_id,p.to_user_id)),0)::numeric(12,1) AS ledger_balance
  FROM users u;
+
+-- Enforce new or explicitly repriced offers without changing historical agreed session costs.
+CREATE OR REPLACE FUNCTION skilltrade.enforce_hourly_listing_rate() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.duration_minutes < 30 OR NEW.duration_minutes > 240 OR NEW.duration_minutes % 30 <> 0 THEN
+   RAISE EXCEPTION 'Session duration must be 30 to 240 minutes in 30-minute increments' USING ERRCODE='23514';
+ END IF;
+ NEW.point_cost := NEW.duration_minutes::numeric / 4;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS listing_hourly_rate ON skilltrade.skill_listings;
+CREATE TRIGGER listing_hourly_rate BEFORE INSERT OR UPDATE OF duration_minutes,point_cost
+ ON skilltrade.skill_listings FOR EACH ROW EXECUTE FUNCTION skilltrade.enforce_hourly_listing_rate();
 
 CREATE VIEW current_goal_progress AS
  SELECT g.goal_id,g.user_id,coalesce(p.progress_percent,0) AS progress_percent

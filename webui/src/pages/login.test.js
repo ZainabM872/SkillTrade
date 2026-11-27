@@ -4,7 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { LoginForm } from './intro';
 
 function openForm() {
-  render(<MemoryRouter><Routes><Route path="/" element={<LoginForm />} /><Route path="/homepage" element={<h1>Home</h1>} /></Routes></MemoryRouter>);
+  render(<MemoryRouter><Routes><Route path="/" element={<LoginForm />} /><Route path="/homepage" element={<h1>Home</h1>} /><Route path="/moderation" element={<h1>Moderation</h1>} /><Route path="/administration" element={<h1>Administration</h1>} /></Routes></MemoryRouter>);
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'my-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
@@ -38,3 +38,11 @@ test('network failure shows a retry message instead of pretending to log in', as
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t reach the login service');
   expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
 });
+
+for (const [role, title] of [['moderator', 'Moderation'], ['admin', 'Administration']]) {
+  test(`${role} login opens its own workspace`, async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ user: { userId: '4', role } }) });
+    openForm();
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+  });
+}

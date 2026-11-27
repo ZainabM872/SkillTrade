@@ -102,7 +102,7 @@ export default function MeetingLocation() {
 
   return (
     <div className="meeting-location-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
       <main className="ml-main">
         <Link className="flow-back" to="/help">Help</Link>
         <Link className="flow-back" to={booking ? `/booking?listing=${booking.listing_id}` : "/profile"} state={route.state} aria-label="Back to profile">← {booking ? "Back to booking" : "Back to profile"}</Link>

@@ -307,9 +307,7 @@ main {
 }
 
 /* card pictures */
-.section-5 > .pic-3,
-.section-5 > .img-3,
-.section-5 > .pic-4 {
+.section-5 > .placeholder {
   display: block;
   height: 138px;
   margin: 16px 16px 12px;
@@ -320,16 +318,8 @@ main {
   background-repeat: no-repeat;
 }
 
-.section-5 > .pic-3 {
-  background-image: url(../styles/icons/guitarpic.png);
-}
-
-.section-5 > .img-3 {
-  background-image: url(../styles/icons/pic2.png);
-}
-
-.section-5 > .pic-4 {
-  background-image: url(../styles/icons/pic1.png);
+.section-5 > .placeholder {
+  background: grey;
 }
 
 /* text for each skill */

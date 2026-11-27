@@ -1,3 +1,4 @@
+import { normalizeAvailability } from '../services/availability';
 
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -7,11 +8,11 @@ import guitarIcon from '../styles/icons/guitar.svg';
 import skateIcon from '../styles/icons/skate.svg';
 import greyCircle from '../styles/icons/Ellipse-1.svg';
 import whiteCircle from '../styles/icons/Ellipse.svg';
+import { useCurrentUser } from '../user/CurrentUser';
 
 const MOCK_CURRENT_USER = {
   id: 1,
   name: 'Alex Test',
-  points: 120,
   city: 'Calgary'
 };
 
@@ -19,6 +20,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const POINTS_PER_HOUR = 15;
 
 const CATEGORIES = {
+  photography: 'Photography',
   music: 'Music',
   sports: 'Sports & movement',
   food: 'Food & drink',
@@ -43,15 +45,6 @@ const SKILL_ROUTE = '/teach';
 const AVAILABILITY_ROUTE = '/teach/availability';
 const MEETING_ROUTE = '/teach/meeting-details';
 
-function getInitials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
-}
-
 function getPoints(minutes) {
   const points = (minutes / 60) * POINTS_PER_HOUR;
   return Number.isInteger(points) ? points : points.toFixed(1);
@@ -71,9 +64,14 @@ function describeFormat(format, city) {
   return 'Not specified';
 }
 
-export default function ReviewListing({
-  currentUser = MOCK_CURRENT_USER
-}) {
+export default function ReviewListing({ currentUser: providedCurrentUser }) {
+  const signedInUser = useCurrentUser();
+  const currentUser = providedCurrentUser ?? {
+    ...MOCK_CURRENT_USER,
+    ...(signedInUser
+      ? { id: signedInUser.userId, name: signedInUser.name }
+      : { name: 'Your name' }),
+  };
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -99,7 +97,7 @@ export default function ReviewListing({
   const listing = {
     ...(skill ?? {}),
     duration: duration ?? null,
-    availability: availability ?? {},
+    availability: normalizeAvailability(availability, duration ?? 60),
     meetingLocations: (meetingLocations ?? []).map((item) => ({
       name: item.name,
       details: item.note ?? item.details ?? ''
@@ -154,6 +152,7 @@ export default function ReviewListing({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-SkillTrade-Request': '1',
           Accept: 'application/json'
         },
         body: JSON.stringify(payload)
@@ -178,10 +177,7 @@ export default function ReviewListing({
 
   return (
     <>
-      <NavBar
-        points={currentUser.points}
-        initials={getInitials(currentUser.name)}
-      />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

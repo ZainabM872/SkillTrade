@@ -1,0 +1,40 @@
+import React, { createContext, useCallback, useContext, useEffect, useState, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
+
+const AccountContext = createContext({ account: null, error: '', refresh: async () => {} });
+
+export function AccountProvider({ children }) {
+  const { pathname } = useLocation();
+  const requestNumber = useRef(0);
+  const [account, setAccount] = useState(null);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    const currentRequest = ++requestNumber.current;
+    try {
+      const response = await fetch('/api/points', { credentials: 'same-origin' });
+      const data = await response.json();
+      if (currentRequest !== requestNumber.current) return;
+      if (!response.ok) { setAccount(null); setError(data.error || 'Could not load your account.'); return; }
+      // Older running API previews may not include the role in their points response yet.
+      let summary = data.account;
+      if (summary && !summary.role) {
+        const identity = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (!identity.ok) { if (currentRequest === requestNumber.current) setAccount(null); return; }
+        const { user } = await identity.json();
+        summary = { ...summary, role: user.role };
+      }
+      if (currentRequest !== requestNumber.current) return;
+      setAccount(summary); setError('');
+    } catch { if (currentRequest === requestNumber.current) { setAccount(null); setError('Could not load your account.'); } }
+  }, []);
+  const invalidateRequests = useCallback(() => { requestNumber.current++; }, []);
+  useEffect(() => {
+    if (['/', '/login', '/signup'].includes(pathname)) { setAccount(null); setError(''); return; }
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => { invalidateRequests(); window.removeEventListener('focus', refresh); };
+  }, [pathname, refresh, invalidateRequests]);
+  return <AccountContext.Provider value={{ account, error, refresh }}>{children}</AccountContext.Provider>;
+}
+export function useAccountSummary() { return useContext(AccountContext); }
+export function accountInitials(account) { return account?.name?.split(' ').map(part => part[0]).slice(0, 2).join('') || '…'; }

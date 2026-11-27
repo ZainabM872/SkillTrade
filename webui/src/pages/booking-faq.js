@@ -40,7 +40,7 @@ export default function BookingFAQ() {
     <main className="faq-root">
       {/* shared navbar, same component as the booking page */}
       <div className="faq-nav-wrap">
-        <NavBar points={150} initials="SM" />
+        <NavBar />
       </div>
 
       <div className="faq-page">

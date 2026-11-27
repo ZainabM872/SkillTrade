@@ -1,3 +1,4 @@
+import { normalizeAvailability } from '../services/availability';
 
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -5,7 +6,7 @@ import styles from '../styles/availability.module.css';
 import NavBar from '../components/NavBar';
 
 // Temporary data (replace with backend response)
-const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon', points: 120 };
+const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon' };
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DURATIONS = [30, 60, 90];
@@ -14,15 +15,6 @@ const POINTS_PER_HOUR = 15;
 const DEFAULT_HINT = 'Select your days and add at least one availability interval.';
 
 const NEXT_ROUTE = '/teach/meeting-details';
-
-function getInitials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
-}
 
 // Calculate the points
 function getPoints(minutes) {
@@ -56,7 +48,7 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
   );
 
   const [availability, setAvailability] = useState(
-    existingAvailability ?? {}
+    normalizeAvailability(existingAvailability, existingDuration ?? 60)
   );
 
   // Automatically select days that already have saved availability
@@ -177,7 +169,7 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
 
   return (
     <>
-      <NavBar points={currentUser.points} initials={getInitials(currentUser.name)} />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

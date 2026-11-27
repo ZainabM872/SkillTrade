@@ -1,9 +1,14 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/settings.css";
 import NavBar from "../components/NavBar";
+import { useCurrentUser } from "../user/CurrentUser";
 
 export default function Settings() {
+  const currentUser = useCurrentUser();
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const [visibility, setVisibility] = useState("Everyone");
   const [preferences, setPreferences] = useState({
     skillMatching: true,
@@ -11,6 +16,23 @@ export default function Settings() {
     showActivity: true,
   });
   const [message, setMessage] = useState("");
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-SkillTrade-Request": "1",
+        },
+      });
+    } finally {
+      setLoggingOut(false);
+      navigate("/login", { replace: true });
+    }
+  }
 
   const togglePreference = (key) => {
     setPreferences((current) => ({
@@ -30,7 +52,7 @@ export default function Settings() {
 
   return (
     <div className="settings-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       <main className="settings-main">
         <div className="page-intro">
@@ -45,7 +67,7 @@ export default function Settings() {
           <form className="preferences-card" onSubmit={savePreferences}>
             <div className="card-heading">
               <div>
-                <h2>Privacy &amp; preferences</h2>
+                <h2>Privacy & preferences</h2>
                 <p>Personalize your profile and discovery experience.</p>
               </div>
             </div>
@@ -159,31 +181,29 @@ export default function Settings() {
           <aside className="account-sidebar">
             <section className="account-card">
               <h2>Your account</h2>
-              <p className="account-email">sara@example.com</p>
+              <p className="account-name">
+                {currentUser?.name ?? "Not signed in"}
+              </p>
+              <p className="account-email">
+                {currentUser?.email ?? "Sign in to view your account email."}
+              </p>
               <p className="account-note">
                 Manage your account details and sign-in options.
               </p>
             </section>
 
             <section className="account-actions">
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() =>
-                  setMessage("Password changes are not connected yet.")
-                }
-              >
+              <Link className="secondary-button" to="/change-password">
                 Change password
-              </button>
+              </Link>
 
               <button
                 className="secondary-button"
                 type="button"
-                onClick={() =>
-                  setMessage("Sign-out functionality is not connected yet.")
-                }
+                onClick={handleLogout}
+                disabled={loggingOut}
               >
-                Sign out
+                {loggingOut ? "Signing out..." : "Sign out"}
               </button>
 
               <Link className="back-profile-link" to="/profile">

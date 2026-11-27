@@ -11,6 +11,23 @@ function isProtectedWrite(req) {
   return req.headers['x-skilltrade-request'] === '1';
 }
 
+async function readJsonBody(req, maxBytes = 10000) {
+  let raw = '';
+  let size = 0;
+  for await (const chunk of req) {
+    size += Buffer.byteLength(chunk);
+    if (size > maxBytes) {
+      return { errorStatus: 413, errorMessage: 'Request is too large.' };
+    }
+    raw += chunk;
+  }
+  try {
+    return { data: JSON.parse(raw) };
+  } catch {
+    return { errorStatus: 400, errorMessage: 'Send valid JSON.' };
+  }
+}
+
 function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE === 'true' }) {
   const attempts = new Map();
   let activeChecks = 0;
@@ -38,13 +55,19 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
     const token = readToken(req);
     if (!token) return null;
     const result = await pool.query(
-      `SELECT u.user_id, u.name, u.email, u.role FROM skilltrade.login_sessions s
+      `SELECT u.user_id, u.name, u.email, u.role, u.point_balance FROM skilltrade.login_sessions s
        JOIN skilltrade.users u ON u.user_id = s.user_id
        WHERE s.token_hash = $1 AND s.expires_at > now() AND u.account_status = 'active'`,
       [hashToken(token)]
     );
     const user = result.rows[0];
-    return user ? { userId: String(user.user_id), name: user.name, email: user.email, role: user.role } : null;
+    return user ? {
+      userId: String(user.user_id),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      points: Number(user.point_balance),
+    } : null;
   }
 
   function allowAttempt(req, email) {
@@ -62,8 +85,27 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
     return true;
   }
 
+  async function createSessionForUser(req, res, userId) {
+    const token = randomBytes(32).toString('hex');
+    // Only a hash of the random cookie token is stored in PostgreSQL.
+    await pool.query(
+      `INSERT INTO skilltrade.login_sessions (token_hash, user_id, expires_at)
+       VALUES ($1, $2, now() + interval '8 hours')`,
+      [hashToken(token), userId]
+    );
+    // Rotate an existing session after authentication.
+    const oldToken = readToken(req);
+    if (oldToken) {
+      await pool.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(oldToken)]);
+    }
+    res.setHeader('Set-Cookie', cookie(token));
+    return token;
+  }
+
   async function handleAuthRequest(req, res, pathname) {
-    if (!['/api/auth/login', '/api/auth/me', '/api/auth/logout'].includes(pathname)) return false;
+    if (!['/api/auth/login', '/api/auth/signup', '/api/auth/me', '/api/auth/logout'].includes(pathname)) {
+      return false;
+    }
     const expectedMethod = pathname === '/api/auth/me' ? 'GET' : 'POST';
     if (req.method !== expectedMethod) {
       res.setHeader('Allow', expectedMethod);
@@ -74,73 +116,155 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
       send(res, 403, { error: 'Please submit this request from SkillTrade.' });
       return true;
     }
+
     try {
       if (pathname === '/api/auth/me') {
         const user = await authenticate(req);
         send(res, user ? 200 : 401, user ? { user } : { error: 'Please log in.' });
-      } else if (pathname === '/api/auth/logout') {
+        return true;
+      }
+
+      if (pathname === '/api/auth/logout') {
         const token = readToken(req);
-        if (token) await pool.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(token)]);
+        if (token) {
+          await pool.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(token)]);
+        }
         res.setHeader('Set-Cookie', cookie('', 0));
         send(res, 200, { message: 'Logged out.' });
-      } else {
-        let raw = '';
-        let size = 0;
-        for await (const chunk of req) {
-          size += Buffer.byteLength(chunk);
-          if (size > 10000) {
-            send(res, 413, { error: 'Login request is too large.' });
-            return true;
-          }
-          raw += chunk;
-        }
-        let data;
-        try { data = JSON.parse(raw); }
-        catch { send(res, 400, { error: 'Send valid JSON.' }); return true; }
-        if (!data || typeof data.email !== 'string' || typeof data.password !== 'string'
-          || data.email.trim().length > 150 || !data.email.trim().includes('@')
-          || !data.password.length || data.password.length > 1024) {
-          send(res, 400, { error: 'Enter your email and password.' });
+        return true;
+      }
+
+      if (pathname === '/api/auth/signup') {
+        const parsed = await readJsonBody(req);
+        if (parsed.errorStatus) {
+          send(res, parsed.errorStatus, {
+            error: parsed.errorStatus === 413 ? 'Signup request is too large.' : parsed.errorMessage,
+          });
           return true;
         }
-        const email = data.email.trim().toLowerCase();
-        if (!allowAttempt(req, email)) {
-          res.setHeader('Retry-After', '900');
-          send(res, 429, { error: 'Too many login attempts. Please try again in 15 minutes.' });
+        const data = parsed.data;
+        const rawName = typeof data?.fullName === 'string' ? data.fullName : data?.name;
+        const name = typeof rawName === 'string' ? rawName.trim() : '';
+        const email = typeof data?.email === 'string' ? data.email.trim().toLowerCase() : '';
+        const password = typeof data?.password === 'string' ? data.password : '';
+        const agreed = data?.agreedToGuidelines === true;
+
+        if (!name || name.length > 120) {
+          send(res, 400, { error: 'Enter your full name.' });
           return true;
         }
+        if (!email || email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          send(res, 400, { error: 'Enter a valid email address.' });
+          return true;
+        }
+        if (password.length < 8 || password.length > 1024) {
+          send(res, 400, { error: 'Password must be between 8 and 1024 characters.' });
+          return true;
+        }
+        if (!agreed) {
+          send(res, 400, { error: 'Please agree to the Community Guidelines.' });
+          return true;
+        }
+
+        if (activeChecks >= 4) {
+          send(res, 503, { error: 'Signup is temporarily unavailable. Please try again.' });
+          return true;
+        }
+
         activeChecks += 1;
         try {
-          const result = await pool.query(
-            'SELECT user_id, name, email, role, password_hash, account_status FROM skilltrade.users WHERE lower(email) = $1', [email]
+          const existing = await pool.query(
+            'SELECT user_id FROM skilltrade.users WHERE lower(email) = $1',
+            [email]
           );
-          const user = result.rows[0];
-          let matches = false;
-          try { matches = await argon2.verify(user?.password_hash || await dummyHash, data.password); }
-          catch { /* Invalid legacy hashes must never authenticate an account. */ }
-          if (!matches || !user || user.account_status !== 'active') {
-            send(res, 401, { error: 'Email or password is incorrect.' });
+          if (existing.rows.length > 0) {
+            send(res, 409, { error: 'An account with this email already exists.' });
             return true;
           }
-          const token = randomBytes(32).toString('hex');
-          // Only a hash of the random cookie token is stored in PostgreSQL.
-          await pool.query(
-            `INSERT INTO skilltrade.login_sessions (token_hash, user_id, expires_at)
-             VALUES ($1, $2, now() + interval '8 hours')`, [hashToken(token), user.user_id]
+
+          const passwordHash = await argon2.hash(password);
+          const inserted = await pool.query(
+            `INSERT INTO skilltrade.users (name, email, password_hash, role, account_status)
+             VALUES ($1, $2, $3, 'student', 'active')
+             RETURNING user_id, name, email, role`,
+            [name, email, passwordHash]
           );
-          // Rotate an existing session after successful login.
-          const oldToken = readToken(req);
-          if (oldToken) await pool.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(oldToken)]);
-          res.setHeader('Set-Cookie', cookie(token));
-          send(res, 200, { user: { userId: String(user.user_id), name: user.name, email: user.email, role: user.role } });
-        } finally { activeChecks -= 1; }
+          const createdUser = inserted.rows[0];
+          await createSessionForUser(req, res, createdUser.user_id);
+
+          send(res, 201, {
+            user: {
+              userId: String(createdUser.user_id),
+              name: createdUser.name,
+              email: createdUser.email,
+              role: createdUser.role,
+            },
+          });
+          return true;
+        } catch (err) {
+          if (err && err.code === '23505') {
+            send(res, 409, { error: 'An account with this email already exists.' });
+            return true;
+          }
+          throw err;
+        } finally {
+          activeChecks -= 1;
+        }
+      }
+
+      // /api/auth/login
+      const parsed = await readJsonBody(req);
+      if (parsed.errorStatus) {
+        send(res, parsed.errorStatus, {
+          error: parsed.errorStatus === 413 ? 'Login request is too large.' : parsed.errorMessage,
+        });
+        return true;
+      }
+      const data = parsed.data;
+      if (!data || typeof data.email !== 'string' || typeof data.password !== 'string'
+        || data.email.trim().length > 150 || !data.email.trim().includes('@')
+        || !data.password.length || data.password.length > 1024) {
+        send(res, 400, { error: 'Enter your email and password.' });
+        return true;
+      }
+      const email = data.email.trim().toLowerCase();
+      if (!allowAttempt(req, email)) {
+        res.setHeader('Retry-After', '900');
+        send(res, 429, { error: 'Too many login attempts. Please try again in 15 minutes.' });
+        return true;
+      }
+      activeChecks += 1;
+      try {
+        const result = await pool.query(
+          'SELECT user_id, name, email, role, password_hash, account_status FROM skilltrade.users WHERE lower(email) = $1',
+          [email]
+        );
+        const user = result.rows[0];
+        let matches = false;
+        try {
+          matches = await argon2.verify(user?.password_hash || await dummyHash, data.password);
+        } catch {
+          /* Invalid legacy hashes must never authenticate an account. */
+        }
+        if (!matches || !user || user.account_status !== 'active') {
+          send(res, 401, { error: 'Email or password is incorrect.' });
+          return true;
+        }
+        await createSessionForUser(req, res, user.user_id);
+        send(res, 200, { user: { userId: String(user.user_id), name: user.name, email: user.email, role: user.role } });
+      } finally {
+        activeChecks -= 1;
       }
     } catch (error) {
       console.error('Authentication request failed:', error.message);
-      send(res, 503, { error: 'Login is temporarily unavailable. Please try again.' });
+      const fallbackMessage = pathname === '/api/auth/signup'
+        ? 'Signup is temporarily unavailable. Please try again.'
+        : 'Login is temporarily unavailable. Please try again.';
+      send(res, 503, { error: fallbackMessage });
     }
     return true;
   }
+
   return { authenticate, handleAuthRequest };
 }
 

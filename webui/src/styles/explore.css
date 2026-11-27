@@ -426,3 +426,9 @@ main {
     width: 100%;
   }
 }
+
+.explore-card-group {min-width:0;display:flex;flex-direction:column;gap:10px;}
+.explore-card-group .explore-card {width:100%;flex:1;cursor:pointer;}
+.explore-report-link {align-self:flex-end;margin-right:6px;font-size:11px;color:#77718d;text-decoration:none;padding:5px;}
+.explore-report-link:hover {color:#514bb7;text-decoration:underline;}
+.explore-report-link:focus-visible {outline:2px solid #655bd3;outline-offset:3px;}
