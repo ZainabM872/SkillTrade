@@ -1,19 +1,46 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/profile.css";
+import { useAccountSummary } from "../hooks/AccountSummary";
 import NavBar from "../components/NavBar";
+import { getUserInitials, useCurrentUser } from "../user/CurrentUser";
 
 export default function Main() {
+  const { account, error } = useAccountSummary();
+  const currentUser = useCurrentUser();
+  const displayName = currentUser?.name || account?.name;
+  const rating = !account ? "Rating unavailable" : account.review_count ? `${Number(account.average_rating).toFixed(1)} rating (${account.review_count} reviews)` : "No ratings yet";
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-SkillTrade-Request": "1",
+        },
+      });
+    } finally {
+      setLoggingOut(false);
+      navigate("/login", { replace: true });
+    }
+  }
+
   return (
     <div className="profile-page">
       {/* Global page header */}
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       {/* Main page content */}
       <main className="profile-content">
+        {error && <p role="alert">{error}</p>}
         <section className="welcome-section">
           <p className="section-label">YOUR SKILLTRADE</p>
-          <h1 className="greeting">Hello, Sara Moon</h1>
+          <h1 className="greeting">Hello, {displayName || "there"}</h1>
           <p className="location-summary">
             Calgary · Your skills, people, and progress in one place.
           </p>
@@ -24,20 +51,23 @@ export default function Main() {
           <aside className="profile-card">
             <div className="profile-identity">
               <div className="profile-initials" aria-hidden="true">
-                SM
+                {displayName ? getUserInitials(displayName) : ""}
               </div>
-              <h2 className="profile-name">Sara Moon</h2>
+              <h2 className="profile-name">{displayName || "Your account"}</h2>
               <p className="profile-rating">
-                <span aria-hidden="true">★</span> 4.9 rating · 96% reliable
+                <span aria-hidden="true">★</span> {rating}
               </p>
             </div>
 
             <div className="points-summary">
-              <p className="skill-points">120</p>
+              <p className="skill-points">{account ? Number(account.point_balance) : "—"}</p>
               <p className="points-label">skill points</p>
             </div>
 
             <div className="profile-actions-list">
+              <Link to="/skill-points" className="secondary-button">
+                Balance &amp; history
+              </Link>
               <Link to="/skill-points-faq" className="secondary-button">
                 How points work
               </Link>
@@ -48,8 +78,16 @@ export default function Main() {
                 Settings
               </Link>
               <Link to="/help" className="secondary-button">
-                Help &amp; FAQ
+                Help & FAQ
               </Link>
+              <button
+                type="button"
+                className="logout-button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                {loggingOut ? "Logging out..." : "Log out"}
+              </button>
             </div>
           </aside>
 
@@ -98,12 +136,14 @@ export default function Main() {
                 <p className="learning-description">
                   Stay curious. Your next skill is waiting.
                 </p>
-                <Link to="/meeting-location" className="text-link">
-                  Preview a guitar meeting location →
-                </Link>
-                <Link to="/explore" className="text-link">
-                  Explore skills →
-                </Link>
+                <div className="learning-links">
+                  <Link to="/meeting-location" className="text-link">
+                    Preview a guitar meeting location →
+                  </Link>
+                  <Link to="/explore" className="text-link">
+                    Explore skills →
+                  </Link>
+                </div>
               </div>
             </section>
 
@@ -111,17 +151,17 @@ export default function Main() {
               <h2 className="content-heading">Your activity</h2>
               <div className="activity-grid">
                 <article className="activity-card">
-                  <p className="activity-number">12</p>
+                  <p className="activity-number">{account?.sessions_taught ?? "—"}</p>
                   <p className="activity-label">Sessions taught</p>
                 </article>
 
                 <article className="activity-card">
-                  <p className="activity-number">8</p>
+                  <p className="activity-number">{account?.sessions_learned ?? "—"}</p>
                   <p className="activity-label">Sessions learned</p>
                 </article>
 
                 <article className="activity-card">
-                  <p className="activity-number">4.9</p>
+                  <p className="activity-number">{account?.review_count ? Number(account.average_rating).toFixed(1) : "—"}</p>
                   <p className="activity-label">Average rating</p>
                 </article>
               </div>

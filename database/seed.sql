@@ -21,9 +21,13 @@ INSERT INTO settings (user_id) SELECT user_id FROM users;
 
 -- Create the catagories
 INSERT INTO categories (category_id, name) VALUES
- (1, 'Photography'),
- (2, 'Music'),
- (3, 'Art');
+(1, 'Music'),
+(2, 'Sports & movement'),
+(3, 'Food & drink'),
+(4, 'Art'),
+(5, 'Languages'),
+(6, 'Technology'),
+(7, 'Other'); 
 
 -- Create Tags for listing
 INSERT INTO tags (tag_id, name) VALUES
@@ -62,7 +66,7 @@ VALUES
     -- Portrait photography (listing 4)
     (4, 0, '13:00', '16:00'),
     (4, 5, '10:00', '14:00');
-    
+
 INSERT INTO listing_tags (listing_id, tag_id) VALUES (1,1), (1,3), (2,2), (2,3);
 INSERT INTO listing_locations (listing_id, location_id) VALUES (1,1), (1,2), (4,2);
 

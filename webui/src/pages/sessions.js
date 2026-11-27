@@ -1,57 +1,10 @@
+import { fetchSessions } from '../services/sessions';
 import { useEffect, useMemo, useState } from 'react';
 import styles from '../styles/sessions.module.css';
 import NavBar from '../components/NavBar';
-import guitarIcon from '../styles/icons/guitar.svg';
-import skateIcon from '../styles/icons/skate.svg';
 import greyCircle from '../styles/icons/Ellipse-1.svg'; // change to your file names
 import whiteCircle from '../styles/icons/Ellipse.svg';
 import { useNavigate } from 'react-router-dom';
-
-// Temporary data (replace with backend response)
-
-// Current user logged in. Only the id is used to find their sessions;
-// the name is used for the initials in the nav bar and the points are mock data.
-const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon', points: 120 };
-
-// Each session lists both people. If the logged in user is one of them, it will display on screen
-// with the appropriate labels.
-// Each session also has an `icon`: an image URL (here, the imported SVG files).
-// Later this can be whatever the backend sends.
-// Temporary mock sessions
-const MOCK_SESSIONS = [
-  {
-    id: 'ses_001',
-    status: 'confirmed',
-    title: 'Acoustic guitar',
-    icon: guitarIcon,
-    category: { id: 'music', label: 'Music' },
-    teacher: { id: 'usr_002', name: 'Alex Morgan' },
-    learner: { id: 'usr_001', name: 'Sara Moon' },
-    startsAt: '2026-11-15T11:00:00',
-    endsAt: '2026-11-15T12:00:00',
-    location: null,
-  },
-  {
-    id: 'ses_002',
-    status: 'confirmed',
-    title: 'Skating basics',
-    icon: skateIcon,
-    category: { id: 'sports', label: 'Sports & Movement' },
-    teacher: { id: 'usr_001', name: 'Sara Moon' },
-    learner: { id: 'usr_004', name: 'Jordan Lee' },
-    startsAt: '2026-11-15T11:00:00',
-    endsAt: '2026-11-15T12:00:00',
-    location: 'Community centre lobby · Calgary',
-  },
-];
-
-// return the appropriate sessions to display
-async function fetchSessions(userId) {
-  const mine = MOCK_SESSIONS.filter(
-    (s) => s.teacher.id === userId || s.learner.id === userId
-  );
-  return new Promise((resolve) => setTimeout(() => resolve(mine), 300));
-}
 
 const TIME_FILTERS = [
   { value: 'upcoming', label: 'Upcoming' },
@@ -68,6 +21,7 @@ const ROLE_LABELS = { learning: 'Learning', teaching: 'Teaching' };
 const STATUS_LABELS = {
   confirmed: 'Confirmed',
   pending: 'Pending',
+  requested: 'Requested',
   cancelled: 'Cancelled',
   completed: 'Completed',
 };
@@ -85,26 +39,6 @@ function formatWhen(startsAt, endsAt) {
   const from = start.toLocaleTimeString('en-US', TIME_OPTIONS);
   const to = end.toLocaleTimeString('en-US', TIME_OPTIONS);
   return `${date} · ${from}–${to}`;
-}
-
-// "Sara Moon" -> "SM"
-function getInitials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
-}
-
-// Adds the user's role and the other person in the session.
-function withRole(session, userId) {
-  const isTeaching = session.teacher.id === userId;
-  return {
-    ...session,
-    role: isTeaching ? 'teaching' : 'learning',
-    otherPerson: isTeaching ? session.learner : session.teacher,
-  };
 }
 
 function formatOtherPerson({ role, otherPerson }) {
@@ -175,8 +109,7 @@ function SessionCard({ session, onView }) {
 
 /* ---------- Page ---------- */
 
-export default function SessionsPage({ currentUser = MOCK_CURRENT_USER, onViewSession }) {
-  const userId = currentUser.id;
+export default function SessionsPage() {
   const navigate = useNavigate();
   const [when, setWhen] = useState('upcoming');
   const [role, setRole] = useState('all');
@@ -186,19 +119,18 @@ export default function SessionsPage({ currentUser = MOCK_CURRENT_USER, onViewSe
 
   useEffect(() => {
     let cancelled = false;
-    fetchSessions(userId)
+    fetchSessions()
       .then((data) => !cancelled && setAllSessions(data))
       .catch((err) => !cancelled && setError(err))
       .finally(() => !cancelled && setIsLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, []);
 
   const sessions = useMemo(() => {
     const now = Date.now();
     return allSessions
-      .map((s) => withRole(s, userId))
       .filter((s) => {
         const isUpcoming = new Date(s.endsAt).getTime() >= now;
         return when === 'upcoming' ? isUpcoming : !isUpcoming;
@@ -208,11 +140,11 @@ export default function SessionsPage({ currentUser = MOCK_CURRENT_USER, onViewSe
         const diff = new Date(a.startsAt) - new Date(b.startsAt);
         return when === 'upcoming' ? diff : -diff;
       });
-  }, [allSessions, userId, when, role]);
+  }, [allSessions, when, role]);
 
   return (
     <>
-      <NavBar points={currentUser.points} initials={getInitials(currentUser.name)} />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

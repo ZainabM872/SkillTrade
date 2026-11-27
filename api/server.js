@@ -2,9 +2,15 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const { Pool } = require('pg');
+const { createBookingRoutes } = require('./bookings/routes');
+const { pointCost } = require('./points/pricing');
+const { createPointRoutes } = require('./points/routes');
+const { createCommunityRoutes } = require('./community/routes');
 const { createRatingRoutes } = require('./ratings/routes');
 const { createRatingSessionRoutes } = require('./ratings/sessions');
 const { createAuthRoutes, isProtectedWrite } = require('./auth/routes');
+
+const useSsl = process.env.PGSSLMODE === 'require';
 
 const pool = new Pool({
   host: process.env.PGHOST || 'db',
@@ -14,6 +20,7 @@ const pool = new Pool({
   password: process.env.PGPASSWORD_FILE
     ? fs.readFileSync(process.env.PGPASSWORD_FILE, 'utf8').trim()
     : process.env.PGPASSWORD,
+  ssl: useSsl ? { rejectUnauthorized: false } : false,
   connectionTimeoutMillis: 5000,
   statement_timeout: 5000,
   max: 5,
@@ -78,12 +85,14 @@ function readRequestBody(req) {
 async function getListings(res) {
   try {
     const result = await pool.query(`
-      SELECT l.listing_id, l.title, l.description, l.session_mode,
+      SELECT l.listing_id, l.title, l.description, l.difficulty, l.session_mode,
              l.duration_minutes, l.point_cost, u.name AS teacher_name,
-             c.name AS category
+             c.name AS category, ratings.average_rating,
+             (SELECT count(*)::int FROM skilltrade.reviews rv WHERE rv.reviewee_id=u.user_id AND rv.status='visible') AS review_count
       FROM skilltrade.skill_listings l
       JOIN skilltrade.users u ON u.user_id = l.teacher_id
       JOIN skilltrade.categories c ON c.category_id = l.category_id
+      LEFT JOIN skilltrade.average_user_ratings ratings ON ratings.user_id=u.user_id
       WHERE l.status = 'active' AND u.account_status = 'active'
       ORDER BY l.listing_id
     `);
@@ -99,14 +108,16 @@ async function getListings(res) {
 
 // POST /api/listings
 // Saves a new listing, its locations, and weekly availability.
-async function createListing(req, res) {
+async function createListing(req, res, authUser) {
   let client;
 
   try {
+    const user = await authenticate(req);
+    if (!user) return sendJson(res, 401, { error: "Please log in to publish a listing." });
+    if (!isProtectedWrite(req)) return sendJson(res, 403, { error: "Publish through SkillTrade." });
     const body = await readRequestBody(req);
 
     const {
-      teacher_id,
       title,
       description,
       category,
@@ -119,29 +130,28 @@ async function createListing(req, res) {
       meetingLocations,
     } = body;
 
+    const teacherId = Number(authUser.userId ?? authUser.user_id);
+
     // Validate required information.
     if (
-      !Number.isInteger(Number(teacher_id)) ||
+      !Number.isInteger(teacherId) ||
+      teacherId <= 0 ||
       !title?.trim() ||
       !CATEGORY_NAMES[category] ||
       !['online', 'both', 'in-person'].includes(format) ||
       !Number.isInteger(Number(duration_minutes)) ||
       Number(duration_minutes) <= 0 ||
-      !Number.isFinite(Number(point_cost)) ||
-      Number(point_cost) <= 0 ||
       !availability ||
       typeof availability !== 'object' ||
       !Array.isArray(meetingLocations) ||
-      meetingLocations.length === 0
+      (format !== "online" && meetingLocations.length === 0)
     ) {
       return sendJson(res, 400, {
         error: 'Please provide valid listing information.',
       });
     }
-
-    const teacherId = Number(teacher_id);
     const duration = Number(duration_minutes);
-    const points = Number(point_cost);
+    const points = pointCost(duration);
 
     const sessionMode = format === 'in-person'
       ? 'in_person'
@@ -235,32 +245,27 @@ async function createListing(req, res) {
     }
 
     // Save recurring weekly availability intervals.
-    for (const [day, intervals] of Object.entries(availability)) {
+    for (const [day, times] of Object.entries(availability)) {
       const dayNumber = DAY_NUMBERS[day];
 
-      if (dayNumber === undefined || !Array.isArray(intervals)) {
-        throw new Error('Invalid availability information.');
+      if (dayNumber === undefined || !Array.isArray(times)) {
+        throw Object.assign(new Error('Invalid availability information.'), { status: 400 });
       }
 
-      for (const interval of intervals) {
-        const { start_time, end_time } = interval ?? {};
-
-        if (
-          typeof start_time !== 'string' ||
-          typeof end_time !== 'string' ||
-          !/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time) ||
-          !/^([01]\d|2[0-3]):[0-5]\d$/.test(end_time) ||
-          start_time >= end_time
-        ) {
-          throw new Error('Invalid availability interval.');
+      for (const time of times) {
+        const start = typeof time === 'string' ? time : time?.start_time;
+        const end = typeof time === 'string' ? null : time?.end_time;
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start || '') || (end && !/^([01]\d|2[0-3]):[0-5]\d$/.test(end))) {
+          throw Object.assign(new Error('Use valid start and end times for availability.'), { status: 400 });
         }
-
-        await client.query(
-          `INSERT INTO skilltrade.listing_availability
-            (listing_id, day_of_week, start_time, end_time)
-          VALUES ($1, $2, $3, $4)`,
-          [listingId, dayNumber, start_time, end_time]
-        );
+        const minutes = value => Number(value.slice(0,2))*60+Number(value.slice(3,5));
+        const lastMinute = end ? minutes(end) : minutes(start)+duration;
+        if (lastMinute <= minutes(start) || lastMinute >= 1440 || lastMinute-minutes(start)<duration) {
+          throw Object.assign(new Error('Availability must fit a complete session within the same day.'), { status: 400 });
+        }
+        await client.query(`INSERT INTO skilltrade.listing_availability (listing_id,day_of_week,start_time,end_time)
+          VALUES($1,$2,$3,coalesce($4::time,($3::time+make_interval(mins=>$5))::time))`,
+          [listingId,dayNumber,start,end,duration]);
       }
     }
 
@@ -277,8 +282,8 @@ async function createListing(req, res) {
 
     console.error('Could not publish listing:', error.message);
 
-    sendJson(res, 500, {
-      error: 'Could not publish your listing. Please try again.',
+    sendJson(res, error.status || 500, {
+      error: error.status ? error.message : 'Could not publish your listing. Please try again.',
     });
   } finally {
     if (client) client.release();
@@ -286,6 +291,9 @@ async function createListing(req, res) {
 }
 
 const { authenticate, handleAuthRequest } = createAuthRoutes({ pool });
+const handleBookingRequest = createBookingRoutes({ pool, authenticate, isProtectedWrite });
+const handlePointRequest = createPointRoutes({ pool, authenticate, isProtectedWrite });
+const handleCommunityRequest = createCommunityRoutes({ pool, authenticate, isProtectedWrite });
 const handleRatingRequest = createRatingRoutes({ pool, authenticate, isProtectedWrite });
 const handleRatingSessionRequest = createRatingSessionRoutes({ pool, authenticate });
 
@@ -298,13 +306,18 @@ const server = http.createServer(async (req, res) => {
   if (await handleAuthRequest(req, res, url.pathname)) return;
   if (await handleRatingSessionRequest(req, res, url.pathname)) return;
   if (await handleRatingRequest(req, res, url.pathname)) return;
+  if (await handleCommunityRequest(req, res, url.pathname)) return;
+  if (await handlePointRequest(req, res, url.pathname)) return;
+  if (await handleBookingRequest(req, res, url)) return;
 
   if (url.pathname === '/api/listings' && req.method === 'GET') {
     return getListings(res);
   }
 
   if (url.pathname === '/api/listings' && req.method === 'POST') {
-    return createListing(req, res);
+    const user = await requireAuth(req, res);
+    if (!user) return;
+    return createListing(req, res, user);
   }
 
   sendJson(res, 404, { error: 'Not found.' });
@@ -324,3 +337,12 @@ pool.query(fs.readFileSync(require('node:path').join(__dirname, 'auth/schema.sql
 process.on('SIGTERM', () => {
   server.close(() => pool.end());
 });
+
+async function requireAuth(req, res) {
+  const user = await authenticate(req);
+  if (!user) {
+    sendJson(res, 401, { error: 'Authentication required.' });
+    return null;
+  }
+  return user;
+}

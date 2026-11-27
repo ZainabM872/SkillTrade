@@ -4,10 +4,11 @@
     "private": true,
     "scripts": {
         "start": "node server.js",
-        "test": "node --test ratings/*.test.js auth/*.test.js"
+        "test": "node --test ratings/*.test.js auth/*.test.js community/*.test.js points/*.test.js bookings/*.test.js"
     },
     "dependencies": {
         "argon2": "0.45.2",
-        "pg": "8.23.1"
+        "bcrypt": "^6.0.0",
+        "pg": "^8.23.1"
     }
 }

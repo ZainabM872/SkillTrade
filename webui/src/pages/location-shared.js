@@ -62,7 +62,7 @@ export default function LocationShared() {
 
   return (
     <div className="location-shared-page">
-      <NavBar initials="SM" points={120} />
+      <NavBar />
 
       <main className="ls-main">
         <Link className="flow-back" to="/help">Help</Link>

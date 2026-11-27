@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 
 import React from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
@@ -35,7 +36,7 @@ export default function ResetSent() {
             className="reset-sent-points"
             aria-label="View your profile and points"
           >
-            <span aria-hidden="true">✦</span> 120 points
+            <span aria-hidden="true">✦</span> <LivePoints />
           </Link>
 
           <Link

@@ -1,8 +1,10 @@
-
 import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/signup.css";
 
 export default function Signup() {
+  const navigate = useNavigate();
+
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -13,6 +15,7 @@ export default function Signup() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function handleChange(event) {
     const { name, value, checked, type } = event.target;
@@ -26,10 +29,15 @@ export default function Signup() {
     setSuccess("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
     setSuccess("");
+
+    if (formData.password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
 
     if (formData.password !== formData.confirmPassword) {
       setError("Your passwords do not match.");
@@ -41,7 +49,37 @@ export default function Signup() {
       return;
     }
 
-    setSuccess("Your form is valid! Account creation is not connected yet.");
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-SkillTrade-Request": "1",
+        },
+        body: JSON.stringify({
+          fullName: formData.fullName.trim(),
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+          agreedToGuidelines: formData.agreedToGuidelines,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(data.error || "Could not create your account.");
+        return;
+      }
+
+      setSuccess("Account created! Welcome to SkillTrade.");
+      navigate("/homepage", { state: { user: data.user } });
+    } catch {
+      setError("Network error while creating your account. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -147,16 +185,12 @@ export default function Signup() {
                   I agree to the
                 </label>
 
-                <a
+                <Link
                   className="community-guidelines-link"
-                  href="/community-guidelines"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    alert("Community Guidelines page is not connected yet.");
-                  }}
+                  to="/guidelines"
                 >
                   Community Guidelines ↗
-                </a>
+                </Link>
               </div>
 
               {error && (
@@ -171,16 +205,20 @@ export default function Signup() {
                 </p>
               )}
 
-              <button type="submit" className="home-button">
+              <button
+                type="submit"
+                className="home-button"
+                disabled={submitting}
+              >
                 <span className="create-account-1">
-                  Create account
+                  {submitting ? "Creating account..." : "Create account"}
                 </span>
               </button>
             </form>
 
             <p className="login-link">
               Already a member?{" "}
-              <a href="/login">Log in</a>
+              <Link to="/login">Log in</Link>
             </p>
           </div>
         </div>
