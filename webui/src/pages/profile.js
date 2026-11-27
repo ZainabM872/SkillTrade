@@ -2,18 +2,23 @@ import React from "react";
 import { Link } from "react-router-dom";
 import "../styles/profile.css";
 import NavBar from "../components/NavBar";
+import { getUserInitials, useCurrentUser } from "../user/CurrentUser";
 
 export default function Main() {
+  const currentUser = useCurrentUser();
+
   return (
     <div className="profile-page">
       {/* Global page header */}
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       {/* Main page content */}
       <main className="profile-content">
         <section className="welcome-section">
           <p className="section-label">YOUR SKILLTRADE</p>
-          <h1 className="greeting">Hello, Sara Moon</h1>
+          <h1 className="greeting">
+            Hello, {currentUser?.name ?? "there"}
+          </h1>
           <p className="location-summary">
             Calgary · Your skills, people, and progress in one place.
           </p>
@@ -24,16 +29,18 @@ export default function Main() {
           <aside className="profile-card">
             <div className="profile-identity">
               <div className="profile-initials" aria-hidden="true">
-                SM
+                {currentUser ? getUserInitials(currentUser.name) : ""}
               </div>
-              <h2 className="profile-name">Sara Moon</h2>
+              <h2 className="profile-name">
+                {currentUser?.name ?? "Not signed in"}
+              </h2>
               <p className="profile-rating">
                 <span aria-hidden="true">★</span> 4.9 rating · 96% reliable
               </p>
             </div>
 
             <div className="points-summary">
-              <p className="skill-points">120</p>
+              <p className="skill-points">{currentUser?.points ?? "—"}</p>
               <p className="points-label">skill points</p>
             </div>
 

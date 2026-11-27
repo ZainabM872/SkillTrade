@@ -52,7 +52,7 @@ export default function Arrived() {
 
   return (
     <div className="arrived-page">
-      <NavBar initials="SM" points={120} />
+      <NavBar />
       <main className="ar-main">
         <Link className="flow-back" to="/help">Help</Link>
         <Link className="flow-back" to="/location-shared" state={meetupState} aria-label="Back to meeting view">← Back to meeting view</Link>

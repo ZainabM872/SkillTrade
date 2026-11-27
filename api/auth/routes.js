@@ -38,13 +38,19 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
     const token = readToken(req);
     if (!token) return null;
     const result = await pool.query(
-      `SELECT u.user_id, u.name, u.email, u.role FROM skilltrade.login_sessions s
+      `SELECT u.user_id, u.name, u.email, u.role, u.point_balance FROM skilltrade.login_sessions s
        JOIN skilltrade.users u ON u.user_id = s.user_id
        WHERE s.token_hash = $1 AND s.expires_at > now() AND u.account_status = 'active'`,
       [hashToken(token)]
     );
     const user = result.rows[0];
-    return user ? { userId: String(user.user_id), name: user.name, email: user.email, role: user.role } : null;
+    return user ? {
+      userId: String(user.user_id),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      points: Number(user.point_balance),
+    } : null;
   }
 
   function allowAttempt(req, email) {
@@ -112,7 +118,7 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
         activeChecks += 1;
         try {
           const result = await pool.query(
-            'SELECT user_id, name, email, role, password_hash, account_status FROM skilltrade.users WHERE lower(email) = $1', [email]
+            'SELECT user_id, name, email, role, point_balance, password_hash, account_status FROM skilltrade.users WHERE lower(email) = $1', [email]
           );
           const user = result.rows[0];
           let matches = false;
@@ -132,7 +138,13 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
           const oldToken = readToken(req);
           if (oldToken) await pool.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(oldToken)]);
           res.setHeader('Set-Cookie', cookie(token));
-          send(res, 200, { user: { userId: String(user.user_id), name: user.name, email: user.email, role: user.role } });
+          send(res, 200, { user: {
+            userId: String(user.user_id),
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            points: Number(user.point_balance),
+          } });
         } finally { activeChecks -= 1; }
       }
     } catch (error) {

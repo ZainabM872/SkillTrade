@@ -11,7 +11,7 @@ const passwordHash = argon2.hash(password);
 async function setup(t, options = {}) {
   const sessions = new Map();
   const queries = [];
-  const user = { user_id: '2', name: 'Sam', email: 'sam@example.com', role: 'student', account_status: options.inactive ? 'restricted' : 'active', password_hash: await passwordHash };
+  const user = { user_id: '2', name: 'Sam', email: 'sam@example.com', role: 'student', point_balance: 42, account_status: options.inactive ? 'restricted' : 'active', password_hash: await passwordHash };
   const pool = {
     async query(sql, values) {
       queries.push({ sql, values });
@@ -62,12 +62,15 @@ test('real Argon2 login creates a hashed server session, identifies user, and lo
   const login = await request('/api/auth/login', { body: { email: ' SAM@example.com ', password } });
   assert.equal(login.status, 200);
   assert.equal(login.data.user.userId, '2');
+  assert.equal(login.data.user.points, 42);
   assert.equal(login.data.user.password_hash, undefined);
   assert.match(login.cookie, /HttpOnly; SameSite=Strict; Path=\/api; Max-Age=28800; Secure/);
   const cookie = login.cookie.split(';')[0];
   assert.equal(sessions.has(cookie.split('=')[1]), false);
   assert.equal(sessions.size, 1);
-  assert.equal((await request('/api/auth/me', { cookie })).status, 200);
+  const currentUser = await request('/api/auth/me', { cookie });
+  assert.equal(currentUser.status, 200);
+  assert.equal(currentUser.data.user.points, 42);
   assert.equal((await request('/api/auth/logout', { method: 'POST', cookie })).status, 200);
   assert.equal((await request('/api/auth/me', { cookie })).status, 401);
 });

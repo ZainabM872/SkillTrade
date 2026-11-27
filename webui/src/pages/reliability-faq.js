@@ -90,7 +90,7 @@ export default function ReliabilityFaq() {
 
   return (
     <div className="skill-points-faq-page reliability-faq-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
       <main className="sp-main">
         <Link className="flow-back" to="/help">Help</Link>
         <Link className="flow-back" to="/help">← Back to Help centre</Link>
