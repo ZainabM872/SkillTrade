@@ -56,5 +56,9 @@ test('PostgreSQL: real booking IDs, acceptance, rescheduling, cancellation, sett
  await pool.query("UPDATE skilltrade.skill_listings SET status='hidden' WHERE listing_id=$1",[listing.listing_id]);
  await call('sam',`/api/sessions/${fresh.session_id}/cancel`,'POST',{});
  assert.equal((await call('sam',`/api/sessions/${fresh.session_id}`)).session.status,'cancelled');
+ for(const actor of ['sam','alex'])assert.equal((await call(actor,'/api/sessions')).sessions.find(s=>s.session_id===fresh.session_id).status,'cancelled');
+ const notifications=await call('alex','/api/notifications');
+ const cancellation=notifications.notifications.find(n=>n.session_id===fresh.session_id);
+ assert.equal(cancellation.type,'session_cancelled');assert.match(cancellation.message,/cancelled your Booking test session\./);
  assert.equal((await pool.query('SELECT count(*)::int n FROM skilltrade.point_balance_audit WHERE point_balance<>ledger_balance')).rows[0].n,0);
 });

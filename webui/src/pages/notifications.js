@@ -1,56 +1,29 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { sessionApi } from "../services/sessions";
 import styles from "../styles/notifications.module.css";
 import NavBar from "../components/NavBar";
 
-// Temporary data (replace with backend response)
-
-// Current user logged in (used for the nav bar)
-const MOCK_CURRENT_USER = { id: "usr_001", name: "Sara Moon" };
-
-// Each notification has a title, a message, and a button that goes somewhere.
-const MOCK_NOTIFICATIONS = [
-  {
-    id: "ntf_001",
-    title: "Your listing is approved",
-    message: "Skating basics is ready for learners to discover.",
-    actionLabel: "View listing",
-    to: "/mylisting/skating-basics", // point to listing page
-  },
-  {
-    id: "ntf_002",
-    title: "A session is coming up",
-    message:
-      "Acoustic guitar · November 15 at 11:00 AM · Community centre lobby",
-    actionLabel: "View session",
-    to: "/sessions/ses_001",
-  },
-];
-
-// Notifications for the logged-in user.
-
-async function fetchNotifications(userId) {
-  return new Promise((resolve) =>
-    setTimeout(() => resolve(MOCK_NOTIFICATIONS), 300),
-  );
-}
-
-export default function Notifications({ currentUser = MOCK_CURRENT_USER }) {
-  const userId = currentUser.id;
+export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchNotifications(userId)
-      .then((data) => !cancelled && setNotifications(data))
+    sessionApi("/api/notifications")
+      .then((data) => {
+        if (!Array.isArray(data.notifications)) {
+          throw new Error("Invalid notifications response.");
+        }
+        if (!cancelled) setNotifications(data.notifications);
+      })
       .catch((err) => !cancelled && setError(err))
       .finally(() => !cancelled && setIsLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, []);
 
   return (
     <>
@@ -87,16 +60,20 @@ export default function Notifications({ currentUser = MOCK_CURRENT_USER }) {
             {notifications.length > 0 && (
               <ul className={styles.list}>
                 {notifications.map(
-                  ({ id, title, message, actionLabel, to }) => (
-                    <li key={id}>
+                  ({ notification_id, type, message, session_id }) => (
+                    <li key={notification_id}>
                       <article className={styles.card}>
                         <div className={styles.text}>
-                          <h2 className={styles.cardTitle}>{title}</h2>
+                          <h2 className={styles.cardTitle}>
+                            {type === "session_cancelled" ? "Session cancelled" : "SkillTrade update"}
+                          </h2>
                           <p className={styles.cardMessage}>{message}</p>
                         </div>
-                        <Link to={to} className={styles.actionButton}>
-                          {actionLabel}
-                        </Link>
+                        {session_id && (
+                          <Link to={`/sessions/${session_id}`} className={styles.actionButton}>
+                            View session
+                          </Link>
+                        )}
                       </article>
                     </li>
                   ),

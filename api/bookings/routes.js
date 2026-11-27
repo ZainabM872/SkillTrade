@@ -54,13 +54,14 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
     WHERE (s.teacher_id=$1 OR s.learner_id=$1)`;
   return async function handleBookingRequest(req, res, url) {
     const pathname = url.pathname;
+    const notificationList = pathname === '/api/notifications';
     const options = /^\/api\/listings\/([^/]+)\/booking-options$/.exec(pathname);
     const one = /^\/api\/sessions\/([^/]+)$/.exec(pathname);
     const action = /^\/api\/sessions\/([^/]+)\/(accept|cancel|reschedule)$/.exec(pathname);
-    if (!options && !one && !action && pathname !== '/api/sessions') return false;
+    if (!options && !one && !action && pathname !== '/api/sessions' && !notificationList) return false;
     function send(status, data) { res.writeHead(status, {'Content-Type':'application/json','Cache-Control':'no-store'}); res.end(JSON.stringify(data)); }
-    if ((options || one) ? req.method !== 'GET' : action ? req.method !== 'POST' : !['GET','POST'].includes(req.method)) {
-      res.setHeader('Allow', options || one ? 'GET' : action ? 'POST' : 'GET, POST'); send(405,{error:'Unsupported booking method.'}); return true;
+    if ((options || one || notificationList) ? req.method !== 'GET' : action ? req.method !== 'POST' : !['GET','POST'].includes(req.method)) {
+      res.setHeader('Allow', options || one || notificationList ? 'GET' : action ? 'POST' : 'GET, POST'); send(405,{error:'Unsupported booking method.'}); return true;
     }
     let client; let transaction = false;
     try {
@@ -70,7 +71,12 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
       if (id && !validId(id)) fail(400,'A database ID is required.');
       if (req.method === 'POST' && !isProtectedWrite(req)) fail(403,'Submit this action from SkillTrade.');
       client = await pool.connect(); let data; let status = 200;
-      if (options) {
+      if (notificationList) {
+        const result = await client.query(`SELECT notification_id,session_id,type,message,scheduled_at,read_at
+          FROM skilltrade.notifications WHERE user_id=$1 AND scheduled_at<=now()
+          ORDER BY scheduled_at DESC,notification_id DESC LIMIT 100`,[user.userId]);
+        data = { notifications: result.rows };
+      } else if (options) {
         const date = url.searchParams.get('date');
         if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) fail(400,'Choose a valid date.');
         const listing = await listingInfo(client,id);
@@ -99,7 +105,7 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
         const listing = await listingInfo(client,String(listingId),action?.[2]==='cancel');
         const learnerId = oldSession?.learner_id || user.userId;
         if (String(listing.teacher_id) === String(learnerId)) fail(400,'You cannot book your own listing.');
-        const participants=await client.query(`SELECT user_id,point_balance,account_status FROM skilltrade.users
+        const participants=await client.query(`SELECT user_id,name,point_balance,account_status FROM skilltrade.users
           WHERE user_id IN ($1,$2) ORDER BY user_id FOR UPDATE`,[listing.teacher_id,learnerId]);
         if (participants.rows.length!==2 || (action?.[2]!=='cancel' && participants.rows.some(p=>p.account_status!=='active'))) fail(409,'Both participants must have active accounts.');
         await client.query('SELECT listing_id FROM skilltrade.skill_listings WHERE listing_id=$1 FOR SHARE',[listingId]);
@@ -111,6 +117,11 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
         if (action?.[2]==='cancel') {
           await client.query("UPDATE skilltrade.sessions SET status='cancelled' WHERE session_id=$1",[id]);
           await client.query("UPDATE skilltrade.session_changes SET status='rejected',resolved_at=now() WHERE session_id=$1 AND status='pending'",[id]);
+          const cancelledBy = participants.rows.find(participant => String(participant.user_id) === user.userId).name;
+          const recipientId = String(oldSession.teacher_id) === user.userId ? oldSession.learner_id : oldSession.teacher_id;
+          await client.query(`INSERT INTO skilltrade.notifications(user_id,session_id,type,message,scheduled_at,sent_at)
+            VALUES($1,$2,'session_cancelled',$3,now(),now())`,
+          [recipientId,id,`${cancelledBy} cancelled your ${listing.title} session.`]);
           data={session_id:id,message:'Session cancelled. No points were charged.'};
         } else if (action?.[2]==='accept') {
           const change=(await client.query("SELECT requested_by FROM skilltrade.session_changes WHERE session_id=$1 AND type='reschedule' AND status='pending' ORDER BY change_id DESC LIMIT 1",[id])).rows[0];
