@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 import React from "react";
 import "../styles/skill-details.css";
 import "../App.css"; // shared banner styles (same as the other pages)
@@ -48,7 +49,7 @@ export default function SkillDetail() {
           <div className="points-box">
             <span className="skillpoints">
               <span className="points-icon" />
-              <span className="skillpoints-text">150 points</span>
+              <span className="skillpoints-text"><LivePoints /></span>
             </span>
           </div>
 
@@ -110,8 +111,7 @@ export default function SkillDetail() {
               <section className="skill-card">
                 <h2 className="skill-card-title">{skill.teacher}</h2>
                 <p className="skill-card-text">
-                  ★ {skill.rating} from {skill.reviews} real sessions ·{" "}
-                  {skill.taught} sessions taught
+                  <Link to="/explore">View current listings and teacher ratings</Link>
                 </p>
               </section>
 

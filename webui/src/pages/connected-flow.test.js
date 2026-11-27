@@ -48,35 +48,57 @@ const listing = {
   meetingLocations: [{ name: "Studio entrance", note: "Meet by the blue door." }],
 };
 
-test("booking carries the chosen listing through meeting, arrival, completion, and rating", async () => {
-  flow("/booking?listing=7");
-  userEvent.click(await screen.findByRole("link", { name: "Choose meeting location" }));
-  userEvent.click(screen.getByRole("radio", { name: "Studio entrance" }));
-  userEvent.click(screen.getByRole("button", { name: "Confirm meeting location" }));
-  userEvent.click(await screen.findByRole("link", { name: "Continue to finding each other" }));
-  expect(screen.getByRole("heading", { name: "Shared with Casey" })).toBeInTheDocument();
-  userEvent.click(screen.getByRole("button", { name: "I’ve arrived" }));
-  expect(screen.getByRole("heading", { name: "Studio entrance" })).toBeInTheDocument();
-  userEvent.click(screen.getByRole("button", { name: "We found each other" }));
-  userEvent.click(screen.getByRole("button", { name: "Yes, we’re together" }));
-  userEvent.click(await screen.findByRole("link", { name: "Start the demo session" }));
-  expect(screen.getByText("90 minutes")).toBeInTheDocument();
-  expect(screen.getByText("25 points")).toBeInTheDocument();
-  userEvent.click(screen.getByRole("button", { name: "Finish session" }));
-  userEvent.click(screen.getByRole("button", { name: "Yes, finish session" }));
-  userEvent.click(await screen.findByRole("link", { name: "Rate your session" }));
-  expect(await screen.findByRole("heading", { name: "Choose a completed session" })).toBeInTheDocument();
-  expect(screen.getByText("No completed sessions are available to rate yet.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Submit rating" })).not.toBeInTheDocument();
-  expect(localStorage.getItem("skilltrade.sessionRating.7.v1")).toBeNull();
+const savedSession = {session_id:'42',listing_id:'7',title:'Ceramics',teacher_name:'Casey Lee',learner_name:'Sam',teacher_id:'1',learner_id:'2',your_role:'learning',status:'confirmed',mode:'in_person',location_name:'Studio entrance',instructions:'Meet by the blue door.',start_time:'2030-12-01T20:00:00Z',end_time:'2030-12-01T21:30:00Z',point_cost:'22.5',category:'Art'};
+function realBooking({mode='online',error=false}={}) {
+ global.fetch = jest.fn(async (url, options={}) => {
+  let data;
+  if(url==='/api/listings') data=[{...listing,listing_id:7,point_cost:22.5,session_mode:mode}];
+  else if(url.includes('/booking-options')) data={listing:{...listing,session_mode:mode},timezone:'America/Edmonton',slots:[{start_time:'2030-12-01T20:00:00Z'}],locations:[{location_id:'9',location_name:'Studio entrance'}]};
+  else if(url==='/api/sessions' && options.method==='POST') return {ok:!error,json:async()=>error?{error:'This time is no longer available.'}:{session_id:'42'}};
+  else if(url==='/api/sessions/42') data={session:savedSession};
+  else data={};
+  return {ok:true,json:async()=>data};
+ });
+}
+test('booking saves the selected real slot and opens its database session',async()=>{
+ realBooking();flow('/booking?listing=7');
+ userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));
+ userEvent.click(screen.getByRole('button',{name:'Request session'}));
+ userEvent.click(screen.getByRole('button',{name:'Send request'}));
+ expect(await screen.findByRole('button',{name:'I’ve arrived'})).toBeInTheDocument();
+ expect(fetch).toHaveBeenCalledWith('/api/sessions',expect.objectContaining({method:'POST',body:JSON.stringify({startTime:'2030-12-01T20:00:00Z',mode:'online',locationId:null,listingId:'7'})}));
+ expect(screen.getByRole('link',{name:'Complete session & points'})).toHaveAttribute('href','/session-started?sessionId=42');
+});
+test('in-person booking requires an approved place before sending',async()=>{
+ realBooking({mode:'in_person'});flow('/booking?listing=7');
+ userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));
+ expect(screen.getByRole('button',{name:'Request session'})).toBeDisabled();
+ userEvent.selectOptions(screen.getByRole('combobox',{name:'Approved meeting place'}),'9');
+ expect(screen.getByRole('button',{name:'Request session'})).toBeEnabled();
+});
+test('stale availability keeps the request open and displays the server error',async()=>{
+ realBooking({error:true});flow('/booking?listing=7');
+ userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));userEvent.click(screen.getByRole('button',{name:'Request session'}));userEvent.click(screen.getByRole('button',{name:'Send request'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('This time is no longer available.');
+ expect(screen.getByRole('button',{name:'Send request'})).toBeEnabled();
+});
+test.each(['I’ve arrived','Share location'])('saved session keeps its correct meeting context for %s',async action=>{
+ realBooking();flow('/sessions/42');userEvent.click(await screen.findByRole('button',{name:action}));
+ expect(screen.getAllByText('Meet by the blue door.').length).toBeGreaterThan(0);
 });
 
-test.each(["I’ve arrived", "Share location"])("session details connects %s to the correct participant", async (action) => {
-  flow("/sessions/ses_001");
-  userEvent.click(await screen.findByRole("button", { name: action }));
-  if (action === "I’ve arrived") expect(screen.getByRole("heading", { name: "Alex Morgan" })).toBeInTheDocument();
-  else expect(screen.getByRole("heading", { name: "Shared with Alex" })).toBeInTheDocument();
-  expect(screen.getAllByText("Meet by the reception desk in the lobby.").length).toBeGreaterThan(0);
+test('teacher acceptance sends the meeting link and reloads the saved request',async()=>{
+ const request={...savedSession,status:'requested',mode:'online',your_role:'teaching',can_accept:true};
+ let accepted=false;
+ global.fetch=jest.fn(async(url,options={})=>{
+  if(url.endsWith('/accept')) {accepted=true;return {ok:true,json:async()=>({session_id:'42'})};}
+  return {ok:true,json:async()=>({session:{...request,status:accepted?'confirmed':'requested',can_accept:!accepted}})};
+ });
+ flow('/sessions/42');
+ fireEvent.change(await screen.findByRole('textbox',{name:'HTTPS meeting link'}),{target:{value:'https://example.com/lesson'}});
+ userEvent.click(screen.getByRole('button',{name:'Accept session request'}));
+ expect(await screen.findByRole('link',{name:'Complete session & points'})).toHaveAttribute('href','/session-started?sessionId=42');
+ expect(fetch).toHaveBeenCalledWith('/api/sessions/42/accept',expect.objectContaining({method:'POST',body:JSON.stringify({meetingLink:'https://example.com/lesson'})}));
 });
 
 test("teaching locations saves and carries the skill and availability into listing review", async () => {
@@ -99,41 +121,6 @@ test("teaching locations saves and carries the skill and availability into listi
   expect(localStorage.getItem("skilltrade.listingDraft.v1")).toBeNull();
 });
 
-
-test("online booking retains the teammate's existing request and Sessions flow", async () => {
-  global.fetch.mockResolvedValue({ ok: true, json: async () => [{ ...listing, listing_id: 7, session_mode: "online" }] });
-  flow("/booking?listing=7");
-  const requestButton = screen.getByRole("button", { name: "Request session" });
-  await waitFor(() => expect(requestButton).toBeEnabled());
-  expect(screen.queryByRole("link", { name: "Choose meeting location" })).not.toBeInTheDocument();
-  userEvent.click(requestButton);
-  userEvent.click(screen.getByRole("button", { name: "View Sessions" }));
-  expect(screen.getByRole("heading", { name: "Your sessions" })).toBeInTheDocument();
-});
-
-test("database-backed booking opens the matching listing's location preview", async () => {
-  const originalFetch = global.fetch;
-  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => [{ ...listing, listing_id: 7, title: "Photography", teacher_name: "Riley Park", meetingLocations: undefined }] });
-  try {
-    flow("/booking?listing=7");
-    const continueButton = await screen.findByRole("link", { name: "Choose meeting location" });
-    userEvent.click(continueButton);
-    expect(screen.getByRole("heading", { name: "Photography" })).toBeInTheDocument();
-    expect(screen.getByText("with Riley Park")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Mac Hall, food court" })).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith("/api/listings", expect.objectContaining({ headers: { Accept: "application/json" } }));
-  } finally {
-    global.fetch = originalFetch;
-  }
-});
-
-
-test("in-person booking keeps its original request popup alongside the new location link", async () => {
-  flow("/booking?listing=7");
-  await screen.findByRole("link", { name: "Choose meeting location" });
-  userEvent.click(screen.getByRole("button", { name: "Request session" }));
-  expect(screen.getByRole("button", { name: "View Sessions" })).toBeInTheDocument();
-});
 
 test("returning from Teaching locations restores the teammate's existing availability form", () => {
   flow({ pathname: "/teach/meeting-details", state: {
