@@ -89,15 +89,23 @@ point_cost NUMERIC(6, 1) NOT NULL CHECK (point_cost > 0),    status varchar(10) 
 
 );
 
--- Add only the weekly schedule used by publishing and booking. Existing dated availability stays intact.
-CREATE TABLE skilltrade.listing_availability (
- listing_id bigint NOT NULL REFERENCES skilltrade.skill_listings(listing_id) ON DELETE CASCADE,
- day_of_week smallint NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
- start_time time NOT NULL,
- end_time time NOT NULL,
- CHECK (end_time > start_time),
- PRIMARY KEY(listing_id,day_of_week,start_time)
+
+-- Recurring weekly availability for individual skill listings
+CREATE TABLE listing_availability (
+    listing_id BIGINT NOT NULL
+        REFERENCES skill_listings(listing_id) ON DELETE CASCADE,
+
+    day_of_week SMALLINT NOT NULL
+        CHECK (day_of_week BETWEEN 0 AND 6),
+
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+
+    CHECK (end_time > start_time),
+
+    PRIMARY KEY (listing_id, day_of_week, start_time)
 );
+
 
 -- Listing Tag Table
 CREATE TABLE listing_tags (

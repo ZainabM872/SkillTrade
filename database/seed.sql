@@ -42,6 +42,27 @@ INSERT INTO skill_listings (listing_id, teacher_id, category_id, title, descript
  (2, 2, 2, 'Beginner guitar', 'Chords, strumming and your first song.', 'Advanced', 'Beginner', 'online', 60, 15, 'active'),
  (4, 1, 3, 'Portrait photography', 'Posing and lighting for portraits.', 'Advanced', 'Intermediate', 'in_person', 60, 15, 'draft');
 
+-- Create recurring weekly availability for each skill listing
+-- day_of_week: 0 = Monday, 1 = Tuesday, ..., 6 = Sunday
+
+INSERT INTO listing_availability
+    (listing_id, day_of_week, start_time, end_time)
+VALUES
+    -- Photography basics (listing 1)
+    (1, 0, '09:00', '12:00'),
+    (1, 0, '14:00', '17:00'),
+    (1, 2, '10:00', '13:00'),
+    (1, 4, '09:00', '12:00'),
+
+    -- Beginner guitar (listing 2)
+    (2, 1, '10:00', '12:00'),
+    (2, 3, '13:00', '16:00'),
+    (2, 5, '09:00', '11:00'),
+
+    -- Portrait photography (listing 4)
+    (4, 0, '13:00', '16:00'),
+    (4, 5, '10:00', '14:00');
+
 INSERT INTO listing_tags (listing_id, tag_id) VALUES (1,1), (1,3), (2,2), (2,3);
 INSERT INTO listing_locations (listing_id, location_id) VALUES (1,1), (1,2), (4,2);
 
