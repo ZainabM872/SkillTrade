@@ -110,7 +110,7 @@ function createAttendanceRoutes({ pool, authenticate, isProtectedWrite }) {
           if (
             (
               await client.query(
-                "SELECT 1 FROM skilltrade.point_transactions WHERE session_id=$1 AND type='session'",
+                "SELECT 1 FROM skilltrade.point_transactions WHERE session_id=$1 AND type IN ('session','reward')",
                 [id],
               )
             ).rows.length
@@ -230,7 +230,7 @@ async function resolveAttendanceReport(client, report, action) {
     session.status !== "disputed" ||
     (
       await client.query(
-        "SELECT 1 FROM skilltrade.point_transactions WHERE session_id=$1 AND type='session'",
+        "SELECT 1 FROM skilltrade.point_transactions WHERE session_id=$1 AND type IN ('session','reward')",
         [session.session_id],
       )
     ).rows.length
@@ -263,6 +263,10 @@ async function resolveAttendanceReport(client, report, action) {
       "UPDATE skilltrade.sessions SET status='cancelled' WHERE session_id=$1",
       [session.session_id],
     );
+    // An uncompleted return lesson is no longer owed after staff close a missed swap.
+    await client.query(`UPDATE skilltrade.sessions SET status='cancelled'
+      WHERE session_id=(SELECT partner_session_id FROM skilltrade.session_exchanges WHERE session_id=$1 AND kind='swap')
+      AND status IN ('requested','confirmed')`, [session.session_id]);
   } else {
     // Restore the completion flow. Both participants must still confirm finishing;
     // a moderator's decision is never a second path that charges points.

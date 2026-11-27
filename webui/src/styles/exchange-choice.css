@@ -1,0 +1,68 @@
+.exchange-choice {
+  margin: 24px 0;
+  padding: 22px;
+  border: 1px solid #e3def5;
+  border-radius: 20px;
+  background: #f4f0ff;
+  color: #17213b;
+  width: 100%;
+  box-sizing: border-box;
+}
+.exchange-choice h2 {
+  font-size: 19px;
+  margin: 0 0 16px;
+}
+.exchange-choice h3 {
+  font-size: 17px;
+}
+.exchange-choice p,
+.exchange-choice small {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #59627b;
+}
+.exchange-option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 12px 0;
+  padding: 14px;
+  background: #fff;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.exchange-option input {
+  accent-color: #6654cc;
+  margin-top: 4px;
+}
+.exchange-option span,
+.exchange-option small {
+  display: block;
+}
+.exchange-return {
+  border-top: 1px solid #ded5f3;
+  margin-top: 18px;
+  padding-top: 12px;
+}
+.exchange-return label {
+  display: block;
+  margin: 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.exchange-return select,
+.exchange-return input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid #d6d2e6;
+  border-radius: 10px;
+  background: #fff;
+  color: #17213b;
+  margin-top: 6px;
+}
+.exchange-choice a {
+  color: #5740ad;
+}

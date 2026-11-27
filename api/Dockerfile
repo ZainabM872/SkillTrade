@@ -9,5 +9,6 @@ COPY community ./community
 COPY points ./points
 COPY bookings ./bookings
 COPY attendance ./attendance
+COPY exchanges ./exchanges
 EXPOSE 3001
 CMD ["npm", "start"]

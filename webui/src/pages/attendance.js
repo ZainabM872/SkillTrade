@@ -195,7 +195,7 @@ export default function SavedAttendance({ sessionId }) {
                   <>
                     <p>
                       After the scheduled end, both people confirm finishing.
-                      The agreed points transfer once.
+                      Teaching rewards and any agreed learning cost are recorded once.
                     </p>
                     <Link
                       className="attendance-link-button"
