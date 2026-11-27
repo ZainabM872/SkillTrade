@@ -2,10 +2,12 @@ import React, { useState } from "react";
 import "../styles/homepage.css";
 import "../App.css";
 import { NavLink, useNavigate } from "react-router-dom";
+import { useAccountSummary, accountInitials } from "../hooks/AccountSummary";
 import Filters from "./filters";
 
 export default function Main() {
   const navigate = useNavigate();
+  const { account } = useAccountSummary();
 
   const [showFilters, setShowFilters] = useState(false);
 
@@ -36,12 +38,14 @@ export default function Main() {
           <NavLink className="nav-link" to="/teach">
             Teach a skill
           </NavLink>
+          {['moderator','admin'].includes(account?.role) && <NavLink className="nav-link" to="/moderation">Moderation</NavLink>}
+          {account?.role === 'admin' && <NavLink className="nav-link" to="/administration">Administration</NavLink>}
         </nav>
         <div className="banner-right">
           <div className="points-box">
             <span className="skillpoints">
               <span className="points-icon" />
-              <span className="skillpoints-text">150 points</span>
+              <span className="skillpoints-text">{account ? Number(account.point_balance) : "—"} points</span>
             </span>
           </div>
 
@@ -62,7 +66,7 @@ export default function Main() {
             aria-label="Your profile"
             onClick={() => navigate("/profile")}
           >
-            <span className="userprofile">SM</span>
+            <span className="userprofile">{accountInitials(account)}</span>
           </button>
         </div>
       </div>
@@ -70,7 +74,7 @@ export default function Main() {
       {/* main content area with welcome message, search bar, and featured skills */}
       <div className="page">
         <span className="text-7">YOUR COMMUNITY. YOUR CURIOSITY.</span>
-        <span className="text-8">What will you learn next, Sara?</span>
+        <span className="text-8">What will you learn next{account ? `, ${account.name.split(" ")[0]}` : ""}?</span>
         <span className="text-9">
           Find your next skill, share your own, and make room for something new.
         </span>
@@ -132,7 +136,7 @@ export default function Main() {
             <span className="pic-3" />
             <span className="text-13">Acoustic guitar</span>
             <span className="text-14">Alex Morgan · In person in Calgary</span>
-            <span className="text-15">★ 4.9 · Beginner friendly</span>
+            <span className="text-15">View teacher ratings in Explore</span>
             <span className="text-16">15 points / hour</span>
           </button>
 
@@ -144,7 +148,7 @@ export default function Main() {
             <span className="img-3" />
             <span className="text-17">Conversational Korean</span>
             <span className="text-18">Taylor Reed · Online</span>
-            <span className="text-19">★ 4.9 · Beginner friendly</span>
+            <span className="text-19">View teacher ratings in Explore</span>
             <span className="text-1a">15 points / hour</span>
           </button>
 
@@ -156,7 +160,7 @@ export default function Main() {
             <span className="pic-4" />
             <span className="text-1b">Excel basics</span>
             <span className="text-1c">Jordan Blake · Online</span>
-            <span className="text-1d">★ 4.9 · Beginner friendly</span>
+            <span className="text-1d">View teacher ratings in Explore</span>
             <span className="text-1e">15 points / hour</span>
           </button>
         </div>

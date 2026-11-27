@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAccountSummary } from "../hooks/AccountSummary";
 import NavBar from "../components/NavBar";
 import "../styles/rate-session.css";
 
@@ -22,6 +23,7 @@ export default function RateSession() {
 }
 
 function RatingPage({ sessionId }) {
+  const { refresh } = useAccountSummary();
   const location = useLocation();
   const navigate = useNavigate();
   const activeSession = location.state?.session;
@@ -121,6 +123,7 @@ function RatingPage({ sessionId }) {
       setSavedRating(data.review);
       setComment(data.review.comment || "");
       setSubmitted(true);
+      await refresh();
     } catch (problem) {
       setSaveError(`${problem.message || "Your rating couldn’t be saved."} Your feedback is still here—please try again.`);
     } finally {

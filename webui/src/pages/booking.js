@@ -1,3 +1,4 @@
+import { sessionApi } from "../services/sessions";
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import styles from "../styles/booking.module.css";
@@ -6,7 +7,6 @@ import PopupStyles from "../styles/cancel_reschedule.module.css";
 import Sparkle from "../styles/icons/Sparkle.svg";
 import Cancel from "../styles/icons/Cancel_Button.svg";
 
-const SESSIONS_ROUTE = "/sessions";
 
 const monthNames = [
   "January",
@@ -23,14 +23,6 @@ const monthNames = [
   "December",
 ];
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const defaultTimes = [
-  { label: "10:00 AM", available: true },
-  { label: "11:00 AM", available: false },
-  { label: "1:00 PM", available: true },
-  { label: "2:00 PM", available: true },
-  { label: "4:00 PM", available: true },
-  { label: "6:00 PM", available: true },
-];
 
 const now = new Date();
 const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -118,6 +110,12 @@ export default function Booking() {
   const [listings, setListings] = useState([]);
   const [searchParams] = useSearchParams();
   const listingId = searchParams.get('listing');
+  const rescheduleId = searchParams.get('reschedule');
+  const [bookingOptions, setBookingOptions] = useState(null);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [mode, setMode] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [listingError, setListingError] = useState('');
 
@@ -170,8 +168,32 @@ export default function Booking() {
     month: startOfToday.getMonth(),
     day: startOfToday.getDate(),
   });
-  const [selectedTime, setSelectedTime] = useState("10:00 AM");
+  const [selectedTime, setSelectedTime] = useState("");
 
+  const selectedDate = `${selected.year}-${String(selected.month + 1).padStart(2,'0')}-${String(selected.day).padStart(2,'0')}`;
+  useEffect(() => {
+    if (!listingId) return;
+    let cancelled = false;
+    setSlotsLoading(true); setCancelError(''); setSelectedTime(''); setBookingOptions(null);
+    sessionApi(`/api/listings/${listingId}/booking-options?date=${selectedDate}${rescheduleId ? `&reschedule=${rescheduleId}` : ''}`)
+      .then(data => { if (!cancelled) { setBookingOptions(data); setMode(data.listing.session_mode === 'online' ? 'online' : 'in_person'); setLocationId(''); } })
+      .catch(problem => { if (!cancelled) setCancelError(problem.message); })
+      .finally(() => { if (!cancelled) setSlotsLoading(false); });
+    return () => { cancelled = true; };
+  }, [listingId, selectedDate, rescheduleId]);
+  const availableTimes = (bookingOptions?.slots || []).map(slot => ({
+    value: slot.start_time, label: new Date(slot.start_time).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',timeZone:bookingOptions.timezone})
+  }));
+  async function saveBooking() {
+    if (saving) return;
+    setSaving(true); setCancelError('');
+    try {
+      const details = {startTime:selectedTime,mode,locationId:mode === 'in_person' ? locationId : null};
+      const result = await sessionApi(rescheduleId ? `/api/sessions/${rescheduleId}/reschedule` : '/api/sessions', 'POST', rescheduleId ? details : {...details,listingId});
+      navigate(`/sessions/${result.session_id}`);
+    } catch(problem) { setCancelError(problem.message); }
+    finally { setSaving(false); }
+  }
   const viewLabel = `${monthNames[view.month]} ${view.year}`;
   const selectedLabel = `${monthNames[selected.month]} ${selected.day}, ${selected.year}`;
 
@@ -192,7 +214,7 @@ export default function Booking() {
 
   const selectDate = (day) => {
     setSelected({ year: view.year, month: view.month, day });
-    setSelectedTime("10:00 AM");
+    setSelectedTime("");
   };
 
   const closeModal = () => {
@@ -274,9 +296,12 @@ export default function Booking() {
             })}
           </div>
           <span className={styles.availableTimes}>Available times</span>
+          <p>{slotsLoading ? "Loading availability…" : bookingOptions ? `Times shown in ${bookingOptions.timezone}` : ""}</p>
+          {!slotsLoading && bookingOptions && !availableTimes.length && <p>No available times on this date. Try another date.</p>}
+          {cancelError && !openModal && <p role="alert">{cancelError} <Link to="/login">Log in</Link></p>}
           <div className={styles.timeGrid} aria-label="Available session times">
-            {defaultTimes.map((time) => {
-              const isSelected = time.label === selectedTime;
+            {availableTimes.map((time) => {
+              const isSelected = time.value === selectedTime;
 
               return (
                 <button
@@ -284,13 +309,13 @@ export default function Booking() {
                     isSelected ? styles.isSelected : ""
                   }`}
                   type="button"
-                  key={time.label}
-                  disabled={!time.available}
+                  key={time.value}
+                  disabled={saving || slotsLoading}
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedTime(time.label)}
+                  onClick={() => setSelectedTime(time.value)}
                 >
                   {time.label}
-                  {!time.available && " · Booked"}
+
                 </button>
               );
             })}
@@ -314,12 +339,15 @@ export default function Booking() {
 
           <span className={styles.summaryLabel}>Selected time</span>
           <div className={styles.summaryField}>
-            <span className={styles.summaryValue}>{selectedTime}</span>
+            <span className={styles.summaryValue}>{availableTimes.find(time => time.value === selectedTime)?.label || "Choose an available time"}</span>
           </div>
 
           <span className={styles.summaryLabel}>Meeting location</span>
           <div className={styles.summaryField}>
-            <span className={styles.summaryValue}>{listing?.session_mode === 'online' ? 'Online' : 'Choose a location later'}</span>
+            <div style={{width:'100%'}}>
+              {bookingOptions?.listing.session_mode === 'both' && <label>Format <select value={mode} onChange={event => setMode(event.target.value)}><option value="in_person">In person</option><option value="online">Online</option></select></label>}
+              {mode === 'online' ? <span>Online · meeting link provided on acceptance</span> : <label>Approved meeting place <select value={locationId} onChange={event => setLocationId(event.target.value)}><option value="">Choose a location</option>{bookingOptions?.locations.map(place => <option key={place.location_id} value={place.location_id}>{place.location_name}</option>)}</select></label>}
+            </div>
           </div>
 
           <span className={styles.sessionDetails}>{listing && `${listing.duration_minutes} minutes · ${listing.point_cost} points`}</span>
@@ -327,34 +355,31 @@ export default function Booking() {
             <button
               type="button"
               className={styles.requestButton}
-              disabled={!listing || loading || !!listingError}
+              disabled={!listing || loading || !!listingError || slotsLoading || !selectedTime || (mode === "in_person" && !locationId) || saving}
               onClick={() => setOpenModal("request")}
             >
               Request session
             </button>
           </div>
-          {listing && !loading && !listingError && listing.session_mode !== 'online' && (
-            <Link className={styles.backLink} to="/meeting-location" state={{ booking: { ...listing, date: selectedLabel, time: selectedTime } }}>
-              Choose meeting location
-            </Link>
-          )}
+
           <Link className={styles.backLink} to="/explore">← Back to Explore</Link>
+          {listing && <Link className={styles.backLink} to={`/community?type=listing&id=${listingId}`}>Report listing</Link>}
         </div>
 
         {openModal === "request" && (
           <Modal
             title="You’re one step closer"
-            description="This is a booking preview. Your request has not been saved."
-            actionLabel="View Sessions"
-            onAction={() => navigate(SESSIONS_ROUTE)}
+            description="Send this session request to your teacher. Points transfer only after the accepted session is completed."
+            actionLabel={saving ? "Saving…" : "Send request"}
+            onAction={saveBooking}
             onClose={closeModal}
             error={cancelError}
+            isBusy={saving}
           />
         )}
       </div>
       <span className={styles.bookingNotice}>
-        Skill details come from the database. Dates and times are examples.
-        Booking requests are not saved yet.
+        Availability and bookings are saved to your account. Sessions cost 15 points per hour.
       </span>
     </div>
   );

@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 
 import React from "react";
 import { Link } from "react-router-dom";
@@ -27,9 +28,9 @@ export default function Main() {
           </div>
 
           <div className="header-actions">
-            <div className="points-toolbar" aria-label="120 points">
+            <div className="points-toolbar" aria-label="Your skill points">
               <span className="sparkle-icon" aria-hidden="true" />
-              <span className="points-count">120 points</span>
+              <span className="points-count"><LivePoints /></span>
             </div>
 
             <button
