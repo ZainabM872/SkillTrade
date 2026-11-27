@@ -14,8 +14,15 @@ const CATEGORIES = [
   { value: 'art', label: 'Art' },
   { value: 'languages', label: 'Languages' },
   { value: 'technology', label: 'Technology' },
-  { value: 'other', label: 'Other' },
 ];
+
+const INITIAL_FORM = {
+  title: '',
+  category: '',
+  difficulty: 'beginner',
+  description: '',
+  format: 'in-person',
+};
 
 const DIFFICULTIES = [
   { value: 'beginner', label: 'Beginner' },
@@ -32,14 +39,6 @@ const SESSION_FORMATS = [
 const POINTS_PER_HOUR = 15;
 
 const NEXT_ROUTE = '/teach/availability';
-
-const INITIAL_FORM = {
-  title: '',
-  category: 'other',
-  difficulty: 'beginner',
-  description: '',
-  format: 'in-person',
-};
 
 function validate(form) {
   const errors = {};
