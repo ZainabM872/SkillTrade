@@ -20,6 +20,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const POINTS_PER_HOUR = 15;
 
 const CATEGORIES = {
+  photography: 'Photography',
   music: 'Music',
   sports: 'Sports & movement',
   food: 'Food & drink',
