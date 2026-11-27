@@ -1,3 +1,4 @@
+import ReliabilityBadge from '../components/ReliabilityBadge';
 import { useEffect, useState } from "react";
 import NavBar from "../components/NavBar";
 import "../styles/explore.css";
@@ -206,6 +207,7 @@ export default function Explore() {
                 </span>
                 <span className="explore-card-rating">{s.description}</span>
                 <span className="explore-card-rating">{s.review_count ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)` : "No ratings yet"}</span>
+                <span className="explore-card-rating"><ReliabilityBadge value={s.reliability} total={s.reliability_sessions}/></span>
                 <span className="explore-card-price">
                   {s.duration_minutes} minutes · {s.point_cost} points
                 </span>

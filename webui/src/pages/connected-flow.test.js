@@ -55,6 +55,7 @@ function realBooking({mode='online',error=false}={}) {
   if(url==='/api/listings') data=[{...listing,listing_id:7,point_cost:22.5,session_mode:mode}];
   else if(url.includes('/booking-options')) data={listing:{...listing,session_mode:mode},timezone:'America/Edmonton',slots:[{start_time:'2030-12-01T20:00:00Z'}],locations:[{location_id:'9',location_name:'Studio entrance'}]};
   else if(url==='/api/sessions' && options.method==='POST') return {ok:!error,json:async()=>error?{error:'This time is no longer available.'}:{session_id:'42'}};
+  else if(url==='/api/sessions/42/attendance') data={session:{...savedSession,your_role:'learner',arrival_open:true,ended:false},own:null,partner:null};
   else if(url==='/api/sessions/42') data={session:savedSession};
   else data={};
   return {ok:true,json:async()=>data};
@@ -84,7 +85,7 @@ test('stale availability keeps the request open and displays the server error',a
 });
 test.each(['I’ve arrived','Share location'])('saved session keeps its correct meeting context for %s',async action=>{
  realBooking();flow('/sessions/42');userEvent.click(await screen.findByRole('button',{name:action}));
- expect(screen.getAllByText('Meet by the blue door.').length).toBeGreaterThan(0);
+ expect((await screen.findAllByText('Meet by the blue door.')).length).toBeGreaterThan(0);
 });
 
 test('teacher acceptance sends the meeting link and reloads the saved request',async()=>{

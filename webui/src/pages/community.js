@@ -88,12 +88,15 @@ function Confirmation({ title, description, busy, onCancel, onConfirm }) {
   );
 }
 function ReportDetail({ report, busy, onAction }) {
+  const attendanceReport=report.session_id && report.reason.startsWith("Attendance: ");
   const [reason, setReason] = useState("");
   const [decision, setDecision] = useState(null);
   const labels = {
     resolve: "Resolve without hiding",
     dismiss: "Dismiss report",
     hide: "Hide content & resolve",
+    no_show: `Confirm ${report.reported_partner || "partner"} did not attend`,
+    both_attended: "Confirm both people attended",
   };
   return (
     <section
@@ -118,19 +121,20 @@ function ReportDetail({ report, busy, onAction }) {
         <p>
           {report.review_id
             ? report.review_comment || "No written comment."
-            : report.listing_description || "Content preview is unavailable."}
+            : report.listing_description || (report.session_id ? "Review the saved session attendance below." : "Content preview is unavailable.")}
         </p>
         <span className="community-muted">
-          Content is {report.content_status || "unavailable"}
+          {report.session_id ? "Session status:" : "Content is"} {report.content_status || "unavailable"}
         </span>
       </div>
+      {report.attendance_details && <div className="community-evidence"><h3>Saved attendance</h3><p>Reported by {report.reporter_name || 'a participant'} · Scheduled end: {new Date(report.attendance_details.end_time).toLocaleString()}</p>{report.attendance_details.participants?.map((person,index)=><p key={index}><strong>{person.name}</strong><br/>Arrival: {person.arrived_at ? new Date(person.arrived_at).toLocaleString() : 'Not recorded'}<br/>Meetup: {person.met_at ? new Date(person.met_at).toLocaleString() : 'Not recorded'}</p>)}{report.attendance_details.concerns?.filter(item=>String(item.report_id)!==String(report.report_id)).map(item=><blockquote key={item.report_id}>{item.reporter}: {item.reason}</blockquote>)}</div>}
       <h3>Reported concern</h3>
       <blockquote>{report.reason}</blockquote>
       {!closed(report) ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            setDecision("resolve");
+            setDecision(attendanceReport ? 'both_attended' : 'resolve');
           }}
         >
           <label htmlFor="decision-reason">Decision reason</label>
@@ -149,8 +153,9 @@ function ReportDetail({ report, busy, onAction }) {
           />
           <div className="community-actions">
             <button disabled={busy || reason.trim().length < 5}>
-              Resolve report
+              {attendanceReport ? 'Both people attended' : 'Resolve report'}
             </button>
+            {attendanceReport && <button type="button" className="community-danger" disabled={busy || reason.trim().length<5} onClick={()=>setDecision('no_show')}>Confirm {report.reported_partner || 'partner'} no-show</button>}
             <button
               type="button"
               className="community-secondary"
@@ -181,7 +186,7 @@ function ReportDetail({ report, busy, onAction }) {
         <Confirmation
           title={labels[decision]}
           description={
-            decision === "hide"
+            attendanceReport ? (decision==='no_show' ? `The missed session will be closed without payment. ${report.reported_partner || 'The reported participant'} will receive a confirmed no-show outcome in reliability.` : 'The report will close and normal session completion will be available again. No points transfer until the participants finish the completion flow.') : decision === "hide"
               ? `“${report.subject}” will be hidden from public discovery and this report will be resolved.`
               : decision === "dismiss"
                 ? "This report will be closed without hiding the content."

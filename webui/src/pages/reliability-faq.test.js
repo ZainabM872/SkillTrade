@@ -21,7 +21,7 @@ test("shows the saved seven answers and clearly labels the example score", () =>
   expect(container.querySelectorAll("details[open]")).toHaveLength(1);
   expect(screen.getByText("What does reliability measure?").closest("details")).toHaveAttribute("open");
   expect(screen.getByText("Example only · Not your account score")).toBeInTheDocument();
-  expect(screen.getByText(/exact calculation and update timing are not specified/)).toBeInTheDocument();
+  expect(screen.getByText(/attended ÷/)).toBeInTheDocument();
 });
 
 test("searches answer text regardless of case and clear restores the initial disclosure state", () => {
@@ -70,11 +70,11 @@ test("links to existing meetup, rating, support, and points pages", () => {
   renderPage();
   expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "/contact-support");
   expect(screen.getByRole("link", { name: "How skill points work" })).toHaveAttribute("href", "/skill-points-faq");
-  expect(screen.getByRole("link", { name: "Preview confirming a meetup" })).toHaveAttribute("href", "/arrived");
+  expect(screen.getByRole("link", { name: "Open your sessions" })).toHaveAttribute("href", "/sessions");
   searchFor("pace");
-  expect(screen.getByRole("link", { name: "Preview rating a session" })).toHaveAttribute("href", "/rate-session");
+  expect(screen.getByRole("link", { name: "Rate a completed session" })).toHaveAttribute("href", "/rate-session");
   searchFor("no-show");
-  expect(screen.getByRole("link", { name: "Continue to finding each other" })).toHaveAttribute("href", "/location-shared");
+  expect(screen.getByRole("link", { name: "View session attendance" })).toHaveAttribute("href", "/sessions");
   searchFor("dependable");
-  expect(screen.getByRole("link", { name: "Preview choosing a meeting spot" })).toHaveAttribute("href", "/meeting-location");
+  expect(screen.getByRole("link", { name: "Check your meeting details" })).toHaveAttribute("href", "/sessions");
 });

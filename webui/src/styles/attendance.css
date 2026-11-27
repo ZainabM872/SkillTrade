@@ -1,0 +1,232 @@
+.attendance-page {
+  min-height: 100vh;
+  background: #f7f7fc;
+  color: #17213b;
+  font-family: Inter, system-ui, sans-serif;
+}
+.attendance-page * {
+  box-sizing: border-box;
+}
+.attendance-main {
+  max-width: 1140px;
+  margin: auto;
+  padding: 32px 24px 64px;
+}
+.attendance-page a {
+  color: #514bb7;
+}
+.attendance-main > a {
+  font-size: 13px;
+  text-decoration: none;
+}
+.attendance-eyebrow {
+  color: #6257bd;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-top: 30px;
+}
+.attendance-main h1 {
+  font-size: 34px;
+  letter-spacing: -0.03em;
+  margin: 10px 0;
+}
+.attendance-subtitle {
+  color: #69728a;
+  margin-bottom: 28px;
+}
+.attendance-summary,
+.attendance-card {
+  padding: 26px;
+  background: white;
+  border: 1px solid #e7e4f0;
+  border-radius: 20px;
+  box-shadow: 0 5px 22px #20204005;
+}
+.attendance-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 20px;
+  margin: 26px 0;
+}
+.attendance-summary h2 {
+  margin: 10px 0;
+}
+.attendance-summary p,
+.attendance-card p {
+  color: #69728a;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.attendance-summary > div > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6257bd;
+}
+.attendance-badge {
+  background: #efebff;
+  color: #514bb7;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 12px;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.attendance-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.attendance-card h2 {
+  font-size: 20px;
+  margin-top: 0;
+}
+.attendance-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #efedf5;
+  padding: 20px 0;
+}
+.attendance-person > div {
+  flex: 1;
+}
+.attendance-person p {
+  font-size: 12px;
+  margin: 6px 0;
+}
+.attendance-avatar {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #efebff;
+  color: #514bb7;
+  font-weight: 600;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.attendance-page button,
+.attendance-link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #514bb7;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.attendance-page .attendance-secondary {
+  background: #efebff;
+  color: #514bb7;
+  border-color: #ded7f0;
+}
+.attendance-page button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.attendance-page .attendance-help {
+  font-size: 12px;
+  margin-top: 18px;
+}
+.attendance-page .attendance-text-button {
+  background: none;
+  color: #514bb7;
+  padding-left: 0;
+}
+.attendance-page .attendance-link-button {
+  color: white;
+}
+.attendance-report {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid #efedf5;
+}
+.attendance-report h3 {
+  font-size: 16px;
+}
+.attendance-message,
+.attendance-error {
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.attendance-message {
+  background: #efebff;
+  color: #514bb7 !important;
+}
+.attendance-error {
+  background: #fff0f3;
+  color: #982b46;
+}
+.attendance-dialog {
+  max-width: 540px;
+  width: calc(100% - 32px);
+  padding: 28px;
+  border: 1px solid #e1d9ef;
+  border-radius: 22px;
+  background: #fcfbff;
+  color: #17213b;
+  box-shadow: 0 24px 100px #26203b33;
+}
+.attendance-dialog::backdrop {
+  background: #17213b66;
+  backdrop-filter: blur(3px);
+}
+.attendance-dialog p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.attendance-dialog label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.attendance-dialog textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 14px;
+  font: inherit;
+  line-height: 1.5;
+  border: 1px solid #d2cce1;
+  border-radius: 12px;
+  resize: vertical;
+}
+.attendance-page :focus-visible {
+  outline: 3px solid #a096de;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .attendance-grid {
+    grid-template-columns: 1fr;
+  }
+  .attendance-main h1 {
+    font-size: 28px;
+  }
+  .attendance-card,
+  .attendance-summary {
+    padding: 20px;
+  }
+  .attendance-person {
+    flex-wrap: wrap;
+  }
+}

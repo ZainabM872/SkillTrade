@@ -1,3 +1,4 @@
+import ReliabilityBadge from '../components/ReliabilityBadge';
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "../styles/profile.css";
@@ -57,6 +58,7 @@ export default function Main() {
               <p className="profile-rating">
                 <span aria-hidden="true">★</span> {rating}
               </p>
+              <p className="profile-rating"><ReliabilityBadge value={account?.reliability} total={account ? Number(account.attended)+Number(account.no_shows) : undefined}/></p>
             </div>
 
             <div className="points-summary">

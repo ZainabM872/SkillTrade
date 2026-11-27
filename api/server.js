@@ -2,6 +2,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const { Pool } = require('pg');
+const { createAttendanceRoutes } = require('./attendance/routes');
 const { createBookingRoutes } = require('./bookings/routes');
 const { pointCost } = require('./points/pricing');
 const { createPointRoutes } = require('./points/routes');
@@ -88,10 +89,14 @@ async function getListings(res) {
       SELECT l.listing_id, l.title, l.description, l.difficulty, l.session_mode,
              l.duration_minutes, l.point_cost, u.name AS teacher_name,
              c.name AS category, ratings.average_rating,
+             CASE WHEN coalesce(settings.show_reliability,true) THEN reliability.reliability END AS reliability,
+             CASE WHEN coalesce(settings.show_reliability,true) THEN reliability.attended+reliability.no_shows END AS reliability_sessions,
              (SELECT count(*)::int FROM skilltrade.reviews rv WHERE rv.reviewee_id=u.user_id AND rv.status='visible') AS review_count
       FROM skilltrade.skill_listings l
       JOIN skilltrade.users u ON u.user_id = l.teacher_id
       JOIN skilltrade.categories c ON c.category_id = l.category_id
+      LEFT JOIN skilltrade.settings settings ON settings.user_id=u.user_id
+      LEFT JOIN skilltrade.user_reliability reliability ON reliability.user_id=u.user_id
       LEFT JOIN skilltrade.average_user_ratings ratings ON ratings.user_id=u.user_id
       WHERE l.status = 'active' AND u.account_status = 'active'
       ORDER BY l.listing_id
@@ -291,6 +296,7 @@ async function createListing(req, res, authUser) {
 }
 
 const { authenticate, handleAuthRequest } = createAuthRoutes({ pool });
+const handleAttendanceRequest = createAttendanceRoutes({ pool, authenticate, isProtectedWrite });
 const handleBookingRequest = createBookingRoutes({ pool, authenticate, isProtectedWrite });
 const handlePointRequest = createPointRoutes({ pool, authenticate, isProtectedWrite });
 const handleCommunityRequest = createCommunityRoutes({ pool, authenticate, isProtectedWrite });
@@ -308,6 +314,7 @@ const server = http.createServer(async (req, res) => {
   if (await handleRatingRequest(req, res, url.pathname)) return;
   if (await handleCommunityRequest(req, res, url.pathname)) return;
   if (await handlePointRequest(req, res, url.pathname)) return;
+  if (await handleAttendanceRequest(req, res, url.pathname)) return;
   if (await handleBookingRequest(req, res, url)) return;
 
   if (url.pathname === '/api/listings' && req.method === 'GET') {

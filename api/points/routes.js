@@ -25,7 +25,7 @@ function createPointRoutes({ pool, authenticate, isProtectedWrite }) {
           (SELECT count(*)::int FROM skilltrade.sessions x WHERE x.teacher_id=u.user_id AND x.status='completed') AS sessions_taught,
           (SELECT count(*)::int FROM skilltrade.sessions x WHERE x.learner_id=u.user_id AND x.status='completed') AS sessions_learned,
           r.average_rating, (SELECT count(*)::int FROM skilltrade.reviews v WHERE v.reviewee_id=u.user_id AND v.status='visible') AS review_count,
-          reliability.reliability FROM skilltrade.users u
+          reliability.reliability, reliability.attended, reliability.no_shows FROM skilltrade.users u
           LEFT JOIN skilltrade.average_user_ratings r ON r.user_id=u.user_id
           LEFT JOIN skilltrade.user_reliability reliability ON reliability.user_id=u.user_id
           WHERE u.user_id=$1 AND u.account_status='active'`, [user.userId]);
@@ -45,7 +45,7 @@ function createPointRoutes({ pool, authenticate, isProtectedWrite }) {
           EXISTS(SELECT 1 FROM skilltrade.point_transactions p WHERE p.session_id=s.session_id AND p.type='session') AS settled
           FROM skilltrade.sessions s JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
           JOIN skilltrade.users partner ON partner.user_id=CASE WHEN s.teacher_id=$1 THEN s.learner_id ELSE s.teacher_id END
-          WHERE (s.teacher_id=$1 OR s.learner_id=$1) AND s.status IN ('confirmed','completed')
+          WHERE (s.teacher_id=$1 OR s.learner_id=$1) AND s.status IN ('confirmed','completed','disputed')
           ORDER BY s.start_time DESC LIMIT 100`, [user.userId]);
         data = { sessions: sessions.rows };
       } else {

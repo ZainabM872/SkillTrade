@@ -6,8 +6,8 @@ export async function sessionApi(path, method = 'GET', body) {
   return data;
 }
 export function sessionFromDatabase(row) {
-  const teacher={id:String(row.teacher_id),name:row.teacher_name};
-  const learner={id:String(row.learner_id),name:row.learner_name};
+  const teacher={id:String(row.teacher_id),name:row.teacher_name,reliability:row.teacher_reliability==null?null:Math.round(Number(row.teacher_reliability)*100)};
+  const learner={id:String(row.learner_id),name:row.learner_name,reliability:row.learner_reliability==null?null:Math.round(Number(row.learner_reliability)*100)};
   return {id:String(row.session_id),session_id:String(row.session_id),listingId:String(row.listing_id),title:row.title,
     teacher,learner,role:row.your_role,otherPerson:row.your_role==='teaching'?learner:teacher,
     status:row.status,startsAt:row.start_time,endsAt:row.end_time,location:row.mode==='online'?'Online':row.location_name,
