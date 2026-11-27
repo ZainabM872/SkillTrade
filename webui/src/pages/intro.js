@@ -34,7 +34,7 @@ export function LoginForm() {
         return;
       }
       form.reset();
-      navigate("/homepage");
+      navigate(data.user?.role === "admin" ? "/administration" : data.user?.role === "moderator" ? "/moderation" : "/homepage");
     } catch {
       setMessage("Couldn’t reach the login service. Please try again.");
     } finally {

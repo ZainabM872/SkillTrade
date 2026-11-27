@@ -20,7 +20,7 @@ CREATE TABLE users (
     role VARCHAR(10) NOT NULL CHECK (role IN ('student','moderator','admin')),
     bio TEXT,
     account_status VARCHAR(12) NOT NULL DEFAULT 'active' CHECK (account_status IN ('active','restricted','deactivated')),
-    point_balance INT NOT NULL DEFAULT 0 CHECK (point_balance >= 0),
+    point_balance NUMERIC(12,1) NOT NULL DEFAULT 0 CHECK (point_balance >= 0),
     created_at timestamptz NOT NULL DEFAULT now()
 );
 -- all emails must be unique 'A=a'
@@ -88,6 +88,24 @@ point_cost NUMERIC(6, 1) NOT NULL CHECK (point_cost > 0),    status varchar(10) 
     created_at timestamptz NOT NULL DEFAULT now()
 
 );
+
+
+-- Recurring weekly availability for individual skill listings
+CREATE TABLE listing_availability (
+    listing_id BIGINT NOT NULL
+        REFERENCES skill_listings(listing_id) ON DELETE CASCADE,
+
+    day_of_week SMALLINT NOT NULL
+        CHECK (day_of_week BETWEEN 0 AND 6),
+
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+
+    CHECK (end_time > start_time),
+
+    PRIMARY KEY (listing_id, day_of_week, start_time)
+);
+
 
 -- Listing Tag Table
 CREATE TABLE listing_tags (
@@ -340,7 +358,7 @@ CREATE TABLE point_transactions (
  session_id bigint REFERENCES sessions(session_id),
  from_user_id bigint REFERENCES users(user_id),
  to_user_id bigint REFERENCES users(user_id),
- amount integer NOT NULL CHECK (amount > 0),
+ amount numeric(12,1) NOT NULL CHECK (amount > 0),
  type varchar(10) NOT NULL CHECK (type IN ('session','grant','reversal')),
  reverses_id bigint UNIQUE REFERENCES point_transactions(transaction_id),
  idempotency_key varchar(120) NOT NULL UNIQUE,
@@ -520,8 +538,21 @@ CREATE TRIGGER ledger_no_edits BEFORE UPDATE OR DELETE ON point_transactions FOR
 CREATE VIEW point_balance_audit AS
  SELECT u.user_id,u.point_balance,
  coalesce((SELECT sum(CASE WHEN p.to_user_id=u.user_id THEN p.amount ELSE -p.amount END)
- FROM point_transactions p WHERE u.user_id IN (p.from_user_id,p.to_user_id)),0)::bigint AS ledger_balance
+ FROM point_transactions p WHERE u.user_id IN (p.from_user_id,p.to_user_id)),0)::numeric(12,1) AS ledger_balance
  FROM users u;
+
+-- Enforce new or explicitly repriced offers without changing historical agreed session costs.
+CREATE OR REPLACE FUNCTION skilltrade.enforce_hourly_listing_rate() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.duration_minutes < 30 OR NEW.duration_minutes > 240 OR NEW.duration_minutes % 30 <> 0 THEN
+   RAISE EXCEPTION 'Session duration must be 30 to 240 minutes in 30-minute increments' USING ERRCODE='23514';
+ END IF;
+ NEW.point_cost := NEW.duration_minutes::numeric / 4;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS listing_hourly_rate ON skilltrade.skill_listings;
+CREATE TRIGGER listing_hourly_rate BEFORE INSERT OR UPDATE OF duration_minutes,point_cost
+ ON skilltrade.skill_listings FOR EACH ROW EXECUTE FUNCTION skilltrade.enforce_hourly_listing_rate();
 
 CREATE VIEW current_goal_progress AS
  SELECT g.goal_id,g.user_id,coalesce(p.progress_percent,0) AS progress_percent

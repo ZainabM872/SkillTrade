@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAccountSummary } from "../hooks/AccountSummary";
 import NavBar from "../components/NavBar";
 import "../styles/rate-session.css";
 
@@ -22,6 +23,7 @@ export default function RateSession() {
 }
 
 function RatingPage({ sessionId }) {
+  const { refresh } = useAccountSummary();
   const location = useLocation();
   const navigate = useNavigate();
   const activeSession = location.state?.session;
@@ -121,6 +123,7 @@ function RatingPage({ sessionId }) {
       setSavedRating(data.review);
       setComment(data.review.comment || "");
       setSubmitted(true);
+      await refresh();
     } catch (problem) {
       setSaveError(`${problem.message || "Your rating couldn’t be saved."} Your feedback is still here—please try again.`);
     } finally {
@@ -137,7 +140,7 @@ function RatingPage({ sessionId }) {
   if (loading || loadError || !session) {
     return (
       <div className="rate-session-page">
-        <NavBar initials="SM" points={120} />
+        <NavBar />
         <main className="rs-main">
           <Link className="flow-back" to={returnPath} state={returnState} aria-label={returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}>← {returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}</Link>
           <div className="rs-heading"><p className="eyebrow">A MOMENT TO REFLECT</p><h1>Rate your session</h1></div>
@@ -164,7 +167,7 @@ function RatingPage({ sessionId }) {
 
   return (
     <div className="rate-session-page">
-      <NavBar initials="SM" points={120} />
+      <NavBar />
 
       <main className="rs-main">
         <Link className="flow-back" to="/help">Help</Link>
