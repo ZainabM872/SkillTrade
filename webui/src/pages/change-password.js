@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import "../styles/reset-password.css";
@@ -20,9 +19,9 @@ export default function ChangePassword() {
     setIsSubmitting(true);
 
     // UI-only demonstration. Connect your authentication backend here
-    // to send a real password-reset email.
+    // to send a password-change verification link.
     setMessage(
-      "If an account exists for this email, password-reset instructions will be sent."
+      "If an account exists for this email, instructions to change your password have been sent."
     );
     setIsSubmitting(false);
   }
@@ -31,12 +30,12 @@ export default function ChangePassword() {
     <div className="reset-page">
       <header className="reset-header">
         <div className="reset-header-inner">
-          <Link className="reset-brand" to="/">
+          <Link className="reset-brand" to="/homepage">
             SkillTrade
           </Link>
 
           <nav className="reset-nav" aria-label="Main navigation">
-            <NavLink to="/" end>
+            <NavLink to="/homepage" end>
               Home
             </NavLink>
             <NavLink to="/explore">Explore</NavLink>
@@ -66,9 +65,9 @@ export default function ChangePassword() {
           <button
             type="button"
             className="reset-close"
-            onClick={() => navigate("/login")}
-            aria-label="Close and return to login"
-            title="Back to login"
+            onClick={() => navigate("/homepage")}
+            aria-label="Close and return to homepage"
+            title="Back to homepage"
           >
             <span aria-hidden="true">×</span>
           </button>
@@ -78,11 +77,11 @@ export default function ChangePassword() {
               ✉
             </div>
 
-            <h1 id="reset-title">Reset your password</h1>
+            <h1 id="reset-title">Change your password</h1>
 
             <p className="reset-description">
-              Forgot your password? Enter the email address associated with
-              your account and we’ll help you get back in.
+              Enter the email address associated with your account and we’ll
+              send you a link to update your password.
             </p>
 
             <form className="reset-form" onSubmit={handleSubmit}>
@@ -107,7 +106,7 @@ export default function ChangePassword() {
                 className="reset-submit"
                 disabled={isSubmitting}
               >
-                {isSubmitting ? "Sending..." : "Send reset link"}
+                {isSubmitting ? "Sending..." : "Send password link"}
               </button>
 
               {message && (
@@ -122,11 +121,11 @@ export default function ChangePassword() {
             </form>
 
             <div className="reset-divider">
-              <span>Remember your password?</span>
+              <span>Changed your mind?</span>
             </div>
 
-            <Link className="reset-login-link" to="/login">
-              Back to login
+            <Link className="reset-login-link" to="/homepage">
+              Back to homepage
             </Link>
 
             <p className="reset-help-text">
