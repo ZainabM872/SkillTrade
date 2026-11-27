@@ -1,6 +1,11 @@
-/* global/shared */
-body {
+/* body {
   margin: 0;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
 }
 
 main {
@@ -8,7 +13,6 @@ main {
   min-height: 100vh;
 }
 
-/* banner */
 .banner {
   display: flex;
   align-items: center;
@@ -33,7 +37,6 @@ main {
   font-weight: bold;
 }
 
-/* top banner navigation links */
 .nav {
   display: flex;
   gap: 40px;
@@ -98,7 +101,6 @@ main {
   background-size: contain;
 }
 
-/* notifications (button) */
 .notifs-box {
   box-sizing: border-box;
   display: flex;
@@ -123,7 +125,6 @@ main {
   background-size: contain;
 }
 
-/* profile (button) */
 .profile-box {
   box-sizing: border-box;
   display: flex;
@@ -171,8 +172,4 @@ main {
     gap: 20px;
     overflow-x: auto;
   }
-}
-
-.flow-back { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; margin: 0 0 20px; border-radius: 10px; color: #5142ad; text-decoration: underline; text-underline-offset: 3px; }
-.flow-back:hover { background: #eeecff; }
-.flow-back:focus-visible { outline: 3px solid #b9b4ff; outline-offset: 3px; }
+} */

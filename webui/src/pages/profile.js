@@ -1,23 +1,26 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import "../styles/profile.css";
-import { useAccountSummary, accountInitials } from "../hooks/AccountSummary";
+import { useAccountSummary } from "../hooks/AccountSummary";
 import NavBar from "../components/NavBar";
+import { getUserInitials, useCurrentUser } from "../user/CurrentUser";
 
 export default function Main() {
   const { account, error } = useAccountSummary();
+  const currentUser = useCurrentUser();
+  const displayName = currentUser?.name || account?.name;
   const rating = !account ? "Rating unavailable" : account.review_count ? `${Number(account.average_rating).toFixed(1)} rating (${account.review_count} reviews)` : "No ratings yet";
   return (
     <div className="profile-page">
       {/* Global page header */}
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       {/* Main page content */}
       <main className="profile-content">
         {error && <p role="alert">{error}</p>}
         <section className="welcome-section">
           <p className="section-label">YOUR SKILLTRADE</p>
-          <h1 className="greeting">Hello, {account?.name || "there"}</h1>
+          <h1 className="greeting">Hello, {displayName || "there"}</h1>
           <p className="location-summary">
             Calgary · Your skills, people, and progress in one place.
           </p>
@@ -28,9 +31,9 @@ export default function Main() {
           <aside className="profile-card">
             <div className="profile-identity">
               <div className="profile-initials" aria-hidden="true">
-                {accountInitials(account)}
+                {displayName ? getUserInitials(displayName) : ""}
               </div>
-              <h2 className="profile-name">{account?.name || "Your account"}</h2>
+              <h2 className="profile-name">{displayName || "Your account"}</h2>
               <p className="profile-rating">
                 <span aria-hidden="true">★</span> {rating}
               </p>

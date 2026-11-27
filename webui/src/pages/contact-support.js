@@ -29,7 +29,7 @@ export default function ContactSupport() {
 
   return (
     <div className="contact-support-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       <main className="contact-support-main">
         <div className="contact-support-intro">

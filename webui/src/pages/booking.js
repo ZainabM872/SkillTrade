@@ -224,7 +224,7 @@ export default function Booking() {
 
   return (
     <div className={styles.mainContainer}>
-      <NavBar points={120} initials="SM" />
+      <NavBar />
       <div className={styles.headerDivider} />
       <span className={styles.sectionEyebrow}>LEARN SOMETHING NEW</span>
       <span className={styles.pageTitle}>Book your session</span>
