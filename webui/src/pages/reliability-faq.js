@@ -20,13 +20,13 @@ const questions = [
     ],
     "link": {
       "to": "/rate-session",
-      "label": "Preview rating a session"
+      "label": "Rate a completed session"
     }
   },
   {
     "question": "Where can I check someone’s reliability?",
     "paragraphs": [
-      "Look for reliability alongside the teacher’s rating in the skill or session details.",
+      "Look for reliability on skill cards in Explore and on your own profile.",
       "Consider both: a high skill rating tells you about the experience, while reliability tells you about attendance."
     ]
   },
@@ -37,15 +37,15 @@ const questions = [
       "If the session did not take place, use the session’s attendance or no-show option to report what happened accurately."
     ],
     "link": {
-      "to": "/location-shared",
-      "label": "Continue to finding each other"
+      "to": "/sessions",
+      "label": "View session attendance"
     }
   },
   {
     "question": "What if I need to reschedule or cancel?",
     "paragraphs": [
       "Open the booking in Sessions and choose Reschedule or Cancel session. Review the conditions shown before confirming.",
-      "Make changes as early as possible. This preview does not specify an automatic reliability penalty for cancellations or rescheduling."
+      "Make changes as early as possible. Cancelling or rescheduling a booking does not automatically create a no-show penalty."
     ]
   },
   {
@@ -55,15 +55,15 @@ const questions = [
       "If plans change, update the booking early. After meeting, complete the attendance steps accurately."
     ],
     "link": {
-      "to": "/meeting-location",
-      "label": "Preview choosing a meeting spot"
+      "to": "/sessions",
+      "label": "Check your meeting details"
     }
   },
   {
     "question": "What if the attendance record seems wrong?",
     "paragraphs": [
       "Open Help and choose Contact support. Include the session details and explain what happened.",
-      "This preview does not calculate reliability or automatically change attendance records. It cannot guarantee a score adjustment."
+      "A reported no-show is reviewed by a moderator before it affects reliability. Pending reports and arrival markers do not count."
     ]
   }
 ];
@@ -115,7 +115,7 @@ export default function ReliabilityFaq() {
             {matchingQuestions.length === 0 && <div className="empty-results"><h3>No matching answers</h3><p>Try “attendance”, “rating”, or “cancel”.</p><button className="secondary" type="button" onClick={clearSearch}>Show all answers</button></div>}
             <section className="help-footer"><h2>Still unsure?</h2><p>For a specific attendance record, use Contact support in the app’s Help centre.</p><Link className="secondary support-link" to="/contact-support">Contact support</Link><Link className="secondary support-link related-link" to="/skill-points-faq">How skill points work</Link></section>
           </section>
-          <aside className="points-sidebar" aria-label="Understanding reliability"><section className="points-card"><span className="eyebrow">TWO DIFFERENT SIGNALS</span><h2>Good teaching.<br />Showing up.</h2><ol className="cycle"><li><span>★</span><div><b>Session rating</b><p>How was the teaching and learning experience?</p></div></li><li><span>✓</span><div><b>Reliability</b><p>Did the participant attend their sessions?</p></div></li></ol></section><section className="example-card"><span className="eyebrow">UNDERSTANDING THE SCORE</span><h2>Reliability score</h2><p>Example only · Not your account score</p><div className="example-cost"><strong>4.5 <span>/ 5</span></strong><span>Illustrative score</span></div><p className="example-note">A lower score means more missed sessions. The exact calculation and update timing are not specified in this preview.</p></section><section className="quick-guide"><h2>A dependable meetup</h2><ul><li>Check the time and meeting spot.</li><li>Update a booking if plans change.</li><li>Record attendance accurately.</li></ul><Link to="/arrived" className="secondary quick-link">Preview confirming a meetup</Link></section></aside>
+          <aside className="points-sidebar" aria-label="Understanding reliability"><section className="points-card"><span className="eyebrow">TWO DIFFERENT SIGNALS</span><h2>Good teaching.<br />Showing up.</h2><ol className="cycle"><li><span>★</span><div><b>Session rating</b><p>How was the teaching and learning experience?</p></div></li><li><span>✓</span><div><b>Reliability</b><p>Did the participant attend their sessions?</p></div></li></ol></section><section className="example-card"><span className="eyebrow">UNDERSTANDING THE SCORE</span><h2>Reliability score</h2><p>Example only · Not your account score</p><div className="example-cost"><strong>80 <span>%</span></strong><span>Example: 4 attended out of 5 recorded outcomes</span></div><p className="example-note">A lower score means more missed sessions. Reliability is the percentage of recorded outcomes attended: attended ÷ (attended + confirmed no-shows). No recorded outcomes means no score yet.</p></section><section className="quick-guide"><h2>A dependable meetup</h2><ul><li>Check the time and meeting spot.</li><li>Update a booking if plans change.</li><li>Record attendance accurately.</li></ul><Link to="/sessions" className="secondary quick-link">Open your sessions</Link></section></aside>
         </div>
       </main>
     </div>

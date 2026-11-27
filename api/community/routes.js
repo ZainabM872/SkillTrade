@@ -1,3 +1,4 @@
+const {prepareAttendanceReview,resolveAttendanceReport,ATTENDANCE_PREFIX} = require('../attendance/routes');
 // Community tools share the existing login, reports, and moderation tables.
 function createCommunityRoutes({ pool, authenticate, isProtectedWrite }) {
   const staffRoles = ['moderator', 'admin'];
@@ -106,10 +107,19 @@ function createCommunityRoutes({ pool, authenticate, isProtectedWrite }) {
         result = { reports: reports.rows };
       } else if (pathname === '/api/moderation/reports') {
         const reports = await client.query(`SELECT r.report_id, r.reason, r.status, r.created_at, r.listing_id, r.review_id, r.session_id,
-          coalesce(l.title, review_listing.title, 'Session ' || r.session_id, 'Account ' || r.reported_user_id,
+          (SELECT name FROM skilltrade.users WHERE user_id=r.reporter_id) AS reporter_name,
+          (SELECT name FROM skilltrade.users WHERE user_id=CASE WHEN attendance_session.teacher_id=r.reporter_id THEN attendance_session.learner_id ELSE attendance_session.teacher_id END) AS reported_partner,
+          coalesce(l.title, review_listing.title, attendance_listing.title, 'Session ' || r.session_id, 'Account ' || r.reported_user_id,
           'Message ' || r.message_id) AS subject, v.comment AS review_comment,
-          coalesce(l.status, v.status) AS content_status, coalesce(l.description,review_listing.description) AS listing_description, v.rating AS review_rating
-          FROM skilltrade.reports r LEFT JOIN skilltrade.skill_listings l ON l.listing_id=r.listing_id
+          coalesce(l.status, v.status, attendance_session.status) AS content_status, coalesce(l.description,review_listing.description,attendance_listing.description) AS listing_description, v.rating AS review_rating,
+          CASE WHEN r.session_id IS NOT NULL THEN jsonb_build_object('start_time',attendance_session.start_time,'end_time',attendance_session.end_time,
+          'concerns',(SELECT jsonb_agg(jsonb_build_object('report_id',other.report_id,'reason',other.reason,'reporter',person.name)) FROM skilltrade.reports other JOIN skilltrade.users person ON person.user_id=other.reporter_id WHERE other.session_id=r.session_id AND other.reason LIKE 'Attendance: %'),
+          'participants',(SELECT jsonb_agg(jsonb_build_object('name',person.name,'arrived_at',a.arrived_at,'met_at',a.met_at,'status',a.status))
+           FROM skilltrade.users person LEFT JOIN skilltrade.attendance a ON a.user_id=person.user_id AND a.session_id=r.session_id
+           WHERE person.user_id IN (attendance_session.teacher_id,attendance_session.learner_id))) END AS attendance_details
+          FROM skilltrade.reports r LEFT JOIN skilltrade.sessions attendance_session ON attendance_session.session_id=r.session_id
+          LEFT JOIN skilltrade.skill_listings attendance_listing ON attendance_listing.listing_id=attendance_session.listing_id
+          LEFT JOIN skilltrade.skill_listings l ON l.listing_id=r.listing_id
           LEFT JOIN skilltrade.reviews v ON v.review_id=r.review_id
           LEFT JOIN skilltrade.sessions s ON s.session_id=v.session_id
           LEFT JOIN skilltrade.skill_listings review_listing ON review_listing.listing_id=s.listing_id
@@ -118,11 +128,16 @@ function createCommunityRoutes({ pool, authenticate, isProtectedWrite }) {
       } else if (reportAction) {
         const data = await readBody(req, ['action', 'reason']);
         const reason = reasonFrom(data);
-        if (!['resolve', 'dismiss', 'hide'].includes(data.action)) fail(400, 'Choose resolve, dismiss, or hide.');
+        if (!['resolve', 'dismiss', 'hide', 'no_show', 'both_attended'].includes(data.action)) fail(400, 'Choose resolve, dismiss, or hide.');
+        const preview=(await client.query('SELECT * FROM skilltrade.reports WHERE report_id=$1',[id])).rows[0];
+        if (preview?.session_id && preview.reason.startsWith(ATTENDANCE_PREFIX)) await prepareAttendanceReview(client,preview,user.userId);
         const found = await client.query('SELECT * FROM skilltrade.reports WHERE report_id=$1 FOR UPDATE', [id]);
         const report = found.rows[0];
         if (!report) fail(404, 'Report not found.');
         if (['resolved', 'dismissed'].includes(report.status)) fail(409, 'Another staff member has already closed this report. Refresh the queue.');
+        const attendanceReport = report.session_id && report.reason.startsWith(ATTENDANCE_PREFIX);
+        if (attendanceReport) await resolveAttendanceReport(client,report,data.action);
+        else if (['no_show','both_attended'].includes(data.action)) fail(400,'This is not an attendance report.');
         if (data.action === 'hide') {
           if (report.listing_id) await client.query("UPDATE skilltrade.skill_listings SET status='hidden' WHERE listing_id=$1", [report.listing_id]);
           else if (report.review_id) await client.query("UPDATE skilltrade.reviews SET status='hidden' WHERE review_id=$1", [report.review_id]);
@@ -130,9 +145,10 @@ function createCommunityRoutes({ pool, authenticate, isProtectedWrite }) {
         }
         const status = data.action === 'dismiss' ? 'dismissed' : 'resolved';
         await client.query('UPDATE skilltrade.reports SET status=$1, assigned_to=$2 WHERE report_id=$3', [status, user.userId, id]);
+        if (attendanceReport) await client.query("UPDATE skilltrade.reports SET status=$1,assigned_to=$2 WHERE session_id=$3 AND reason LIKE 'Attendance: %' AND status IN ('open','reviewing','escalated')",[status,user.userId,report.session_id]);
         await logAction(client, user, data.action === 'hide' ? 'hide_content' : 'resolve', reason,
-          { reportId: id, details: { action: data.action, status, listingId: report.listing_id, reviewId: report.review_id } });
-        result = { message: data.action === 'hide' ? 'Content hidden and report resolved.' : `Report ${status}.` };
+          { reportId: id, details: { action: data.action, status, listingId: report.listing_id, reviewId: report.review_id, sessionId:report.session_id, attendanceOutcome:attendanceReport ? data.action : undefined } });
+        result = { message: attendanceReport ? (data.action==='no_show' ? 'No-show confirmed. No points charged; reliability updated.' : 'Attendance report closed. Session completion is available again.') : data.action === 'hide' ? 'Content hidden and report resolved.' : `Report ${status}.` };
       } else if (pathname === '/api/admin/users') {
         const users = await client.query(`SELECT user_id, name, email, role, account_status FROM skilltrade.users ORDER BY user_id LIMIT 500`);
         result = { users: users.rows };

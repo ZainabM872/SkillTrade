@@ -50,10 +50,11 @@ export default function SkillPoints({ sessionId = '' }) {
         <p>After the scheduled end, both people confirm attendance. The agreed cost moves from learner to teacher once. Rating a session does not charge points.</p>
         {sessions.length ? sessions.map(session => <article className="points-session" key={session.session_id}>
           <div><h3>{session.skill}</h3><p>With {session.partner} · You are the {session.your_role}</p><p>{new Date(session.start_time).toLocaleString()} · {Number(session.point_cost)} points</p></div>
-          <div className="points-actions">{session.settled ? <span>Points transferred</span> : <>
+          <div className="points-actions">{session.settled ? <span>Points transferred</span> : session.status === 'disputed' ? <span>Attendance report under review. No points have moved.</span> : <>
             <span>{session.your_confirmation ? 'Your confirmation saved. Waiting for the other person.' : session.can_confirm ? 'Ready for confirmation' : 'Available after the scheduled end'}</span>
             <button disabled={saving || !session.can_confirm} onClick={() => confirm(session)}>{session.your_confirmation ? 'Check completion again' : 'Confirm attendance & finish'}</button>
           </>}
+          <Link to={`/arrived?sessionId=${session.session_id}`}>Attendance details</Link>
           {session.status === 'completed' && <Link to={`/rate-session?sessionId=${session.session_id}`} state={{ ratingReturnPath: '/skill-points' }}>Rate your session</Link>}
           </div>
         </article>) : <p>No confirmed or completed sessions are saved for this account yet.</p>}

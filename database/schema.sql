@@ -166,6 +166,7 @@ CREATE TABLE attendance ( -- both teacher and learner get a row for each session
     user_id BIGINT NOT NULL REFERENCES users(user_id),
     status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','attended','no_show')),
     arrived_at timestamptz,
+    met_at timestamptz, -- the participant confirmed meeting; not session completion
     confirmed_by BIGINT REFERENCES users(user_id), -- second party
     confirmed_at timestamptz,
     PRIMARY KEY (session_id, user_id) -- primary key is the combination of both session id and user id
@@ -337,15 +338,22 @@ FOR EACH ROW EXECUTE FUNCTION validate_session_participants();
 -- It calculates their average reliability score
 
 CREATE VIEW user_reliability AS
-SELECT
-  u.user_id,
-  COUNT(*) FILTER (WHERE a.status = 'attended') AS attended,
-  COUNT(*) FILTER (WHERE a.status = 'no_show')  AS no_shows,
-  round(
-    COUNT(*) FILTER (WHERE a.status = 'attended')::numeric
-    / NULLIF(COUNT(*) FILTER (WHERE a.status IN ('attended','no_show')), 0),2) AS reliability
-FROM users u
-LEFT JOIN attendance a ON a.user_id = u.user_id -- take user tables and the attendence info
+WITH recorded_attendance AS (
+ SELECT a.* FROM skilltrade.attendance a
+ JOIN skilltrade.sessions s ON s.session_id=a.session_id
+ WHERE (s.status='completed' AND a.status='attended')
+    OR (s.status='cancelled' AND EXISTS (
+      SELECT 1 FROM skilltrade.attendance missed
+      WHERE missed.session_id=s.session_id AND missed.status='no_show'
+    ))
+)
+SELECT u.user_id,
+ count(*) FILTER (WHERE a.status='attended') AS attended,
+ count(*) FILTER (WHERE a.status='no_show') AS no_shows,
+ round(count(*) FILTER (WHERE a.status='attended')::numeric /
+   nullif(count(*) FILTER (WHERE a.status IN ('attended','no_show')),0),2) AS reliability
+FROM skilltrade.users u
+LEFT JOIN recorded_attendance a ON a.user_id=u.user_id
 GROUP BY u.user_id;
 
 -- ---------------------------------------------------------------------------

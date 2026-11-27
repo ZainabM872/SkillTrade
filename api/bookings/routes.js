@@ -43,6 +43,8 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
   }
   const sessionQuery = `SELECT s.*, l.title, c.name AS category, teacher.name AS teacher_name, learner.name AS learner_name,
     location.location_name, coalesce(s.meeting_instructions,location.meeting_instructions) AS instructions,
+    CASE WHEN coalesce(teacher_settings.show_reliability,true) THEN teacher_stats.reliability END AS teacher_reliability,
+    CASE WHEN coalesce(learner_settings.show_reliability,true) THEN learner_stats.reliability END AS learner_reliability,
     CASE WHEN s.teacher_id=$1 THEN 'teaching' ELSE 'learning' END AS your_role,
     s.status='requested' AND CASE WHEN EXISTS(SELECT 1 FROM skilltrade.session_changes ch WHERE ch.session_id=s.session_id AND ch.type='reschedule' AND ch.status='pending')
     THEN (SELECT ch.requested_by FROM skilltrade.session_changes ch WHERE ch.session_id=s.session_id AND ch.type='reschedule' AND ch.status='pending' ORDER BY ch.change_id DESC LIMIT 1)<>$1
@@ -50,6 +52,10 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
     FROM skilltrade.sessions s JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
     JOIN skilltrade.categories c ON c.category_id=l.category_id
     JOIN skilltrade.users teacher ON teacher.user_id=s.teacher_id JOIN skilltrade.users learner ON learner.user_id=s.learner_id
+    LEFT JOIN skilltrade.user_reliability teacher_stats ON teacher_stats.user_id=s.teacher_id
+    LEFT JOIN skilltrade.user_reliability learner_stats ON learner_stats.user_id=s.learner_id
+    LEFT JOIN skilltrade.settings teacher_settings ON teacher_settings.user_id=s.teacher_id
+    LEFT JOIN skilltrade.settings learner_settings ON learner_settings.user_id=s.learner_id
     LEFT JOIN skilltrade.locations location ON location.location_id=s.location_id
     WHERE (s.teacher_id=$1 OR s.learner_id=$1)`;
   return async function handleBookingRequest(req, res, url) {

@@ -323,13 +323,14 @@ function SessionContent({ session, onUpdated }) {
                 catch(problem) {setAcceptError(problem.message);} finally {setAccepting(false);}
               }}>{accepting ? 'Accepting…' : 'Accept session request'}</button>
             </div>}
+            {["confirmed","completed","disputed","cancelled"].includes(status) && <Link className={styles.secondaryButton} to={`/arrived?sessionId=${session.id}`}>Attendance details</Link>}
             {isConfirmed && <Link className={styles.primaryButton} to={`/session-started?sessionId=${session.id}`}>Complete session &amp; points</Link>}
             {session.meetingLink && <a className={styles.secondaryButton} href={session.meetingLink} target="_blank" rel="noreferrer">Join online session</a>}
             <button
               type="button"
               className={styles.primaryButton}
               disabled={!isConfirmed}
-              onClick={() => navigate("/arrived", { state: { ...meetupState, hasArrived: true } })}
+              onClick={() => navigate(`/arrived?sessionId=${session.id}`, { state: { ...meetupState, hasArrived: true } })}
             >
               I’ve arrived
             </button>

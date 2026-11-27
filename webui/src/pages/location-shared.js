@@ -55,7 +55,7 @@ export default function LocationShared() {
   }
 
   function markArrival() {
-    navigate("/arrived", {
+    navigate(session.session_id ? `/arrived?sessionId=${session.session_id}` : "/arrived", {
       state: { ...location.state, session, meetingSession, instructions, hasArrived: true, meetupConfirmed, sharing },
     });
   }
