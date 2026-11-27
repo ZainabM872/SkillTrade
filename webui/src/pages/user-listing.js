@@ -33,7 +33,7 @@ export default function MyListing() {
     <main className="mylisting-root">
       {/* shared navbar, same component as the booking page */}
       <div className="mylisting-nav-wrap">
-        <NavBar points={150} initials="SM" />
+        <NavBar />
       </div>
 
       <div className="mylisting-page">

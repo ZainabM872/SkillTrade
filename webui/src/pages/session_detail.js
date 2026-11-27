@@ -13,7 +13,7 @@ import Cancel from "../styles/icons/Cancel_Button.svg";
 // Temporary data (replace with backend response)
 
 // Current id of the user logged in
-const MOCK_CURRENT_USER = { id: "usr_001", name: "Sara Moon", points: 120 };
+const MOCK_CURRENT_USER = { id: "usr_001", name: "Sara Moon" };
 
 // Booking is always for a specific listing: /booking/:listingId
 const BOOKING_ROUTE = "/booking";
@@ -267,10 +267,7 @@ export default function SessionDetails({ currentUser = MOCK_CURRENT_USER }) {
 
   return (
     <>
-      <NavBar
-        points={currentUser.points}
-        initials={getInitials(currentUser.name)}
-      />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

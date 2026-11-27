@@ -102,11 +102,7 @@ export default function Explore() {
   return (
     <main>
       {/* top banner: identical to the home page */}
-      <NavBar
-        // PLACEHOLDER PLEASE CHANGE
-        points={"120"}
-        initials={"SM"}
-      />
+      <NavBar />
 
       <div className="explore-page">
         {/* heading */}

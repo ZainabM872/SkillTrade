@@ -118,7 +118,7 @@ stores only its SHA-256 hash in the new `skilltrade.login_sessions` table. The A
 creates that table additively on startup using `auth/schema.sql`; existing schema,
 seed data, reset/refresh tokens, and teammate features are not changed.
 
-- `GET /api/auth/me` returns the verified user or 401. Sessions persist across API restarts.
+- `GET /api/auth/me` returns the verified user, including their current points balance, or 401. Sessions persist across API restarts.
 - `POST /api/auth/logout` revokes the session and expires the cookie.
 - Login, logout, and rating PUT require `X-SkillTrade-Request: 1`. No credentialed
   cross-origin access is enabled; do not enable CORS without reviewing CSRF protection.

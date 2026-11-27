@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom';
 
 // Current user logged in. Only the id is used to find their sessions;
 // the name is used for the initials in the nav bar and the points are mock data.
-const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon', points: 120 };
+const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon' };
 
 // Each session lists both people. If the logged in user is one of them, it will display on screen
 // with the appropriate labels.
@@ -85,16 +85,6 @@ function formatWhen(startsAt, endsAt) {
   const from = start.toLocaleTimeString('en-US', TIME_OPTIONS);
   const to = end.toLocaleTimeString('en-US', TIME_OPTIONS);
   return `${date} · ${from}–${to}`;
-}
-
-// "Sara Moon" -> "SM"
-function getInitials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
 }
 
 // Adds the user's role and the other person in the session.
@@ -212,7 +202,7 @@ export default function SessionsPage({ currentUser = MOCK_CURRENT_USER, onViewSe
 
   return (
     <>
-      <NavBar points={currentUser.points} initials={getInitials(currentUser.name)} />
+      <NavBar />
 
       <main className={styles.page}>
         <div className={styles.container}>

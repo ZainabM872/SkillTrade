@@ -22,12 +22,12 @@
 
 /* Links: each one sits in a fixed-width slot, so they line up like the design */
 
-.skill-text {
+.skillText {
   font-size: large;
   color: #101828;
 }
 
-.trade-text {
+.tradeText {
   color: #6657e8;
   font-weight: bold;
   font-size: large;

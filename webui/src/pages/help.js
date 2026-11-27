@@ -45,7 +45,7 @@ const faqItems = [
 export default function Help() {
   return (
     <div className="help-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       <main className="help-main">
         <section className="help-intro">
