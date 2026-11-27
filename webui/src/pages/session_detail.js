@@ -216,6 +216,7 @@ function SessionContent({ session, onUpdated }) {
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [acceptError, setAcceptError] = useState("");
+  const [partnerMeetingLink, setPartnerMeetingLink] = useState('');
   const [accepting, setAccepting] = useState(false);
   const [meetingLink, setMeetingLink] = useState(session.meetingLink || "");
 
@@ -233,7 +234,8 @@ function SessionContent({ session, onUpdated }) {
   };
   // A session that has already ended can't be rescheduled or cancelled.
   const isPast = new Date(endsAt) < new Date();
-  const canChangePlans = ["confirmed", "requested"].includes(status) && !isPast;
+  const canCancel = status === 'requested' || (status === 'confirmed' && !isPast);
+  const canChangePlans = session.bookingKind !== "swap" && ["confirmed", "requested"].includes(status) && !isPast;
 
   const closeModal = () => {
     if (isCancelling) return; // don't close while the cancellation is being sent
@@ -309,27 +311,34 @@ function SessionContent({ session, onUpdated }) {
             <p className={styles.meta}>
               {formatPersonLine(otherPerson)}
               <br />
-              {durationMinutes} minutes · {points} points
+              {durationMinutes} minutes · {session.bookingKind === 'swap' ? 'Skill swap · No points spent' : session.bookingKind === 'points' ? `${Number(session.learningCost)} points to learn` : `${points} points (original booking terms)`}
             </p>
           </div>
 
+          {session.linkedSession && <section className="exchange-choice">
+            <h2>Linked skill swap</h2><p><b>{session.linkedSession.title}</b> · {new Date(session.linkedSession.startsAt).toLocaleString()} · {session.linkedSession.status}</p>
+            <p>You each teach an equal-length lesson. Teaching earns {points} points after both participants confirm that lesson. Complete both sides of the swap.</p>
+            <Link to={`/sessions/${session.linkedSession.id}`}>View the other lesson</Link>
+          </section>}
           <div className={styles.actions}>
             {acceptError && <p role="alert">{acceptError}</p>}
             {session.canAccept && <div>
               {session.mode === 'online' && <label>HTTPS meeting link <input type="url" value={meetingLink} onChange={event => setMeetingLink(event.target.value)} /></label>}
+              {session.bookingKind === 'swap' && session.linkedSession?.mode === 'online' && <label>HTTPS meeting link for the other lesson <input type="url" value={partnerMeetingLink} onChange={event => setPartnerMeetingLink(event.target.value)} /></label>}
               <button className={styles.primaryButton} disabled={accepting} onClick={async () => {
                 setAccepting(true); setAcceptError('');
-                try { await sessionApi(`/api/sessions/${session.id}/accept`, 'POST', session.mode === 'online' ? {meetingLink} : {}); await onUpdated(); }
+                try { await sessionApi(`/api/sessions/${session.id}/accept`, 'POST', {...(session.mode === 'online' ? {meetingLink} : {}),...(session.bookingKind === 'swap' ? {partnerMeetingLink} : {})}); await onUpdated(); }
                 catch(problem) {setAcceptError(problem.message);} finally {setAccepting(false);}
-              }}>{accepting ? 'Accepting…' : 'Accept session request'}</button>
+              }}>{accepting ? 'Accepting…' : session.bookingKind === 'swap' ? 'Accept both swap lessons' : 'Accept session request'}</button>
             </div>}
+            {["confirmed","completed","disputed","cancelled"].includes(status) && <Link className={styles.secondaryButton} to={`/arrived?sessionId=${session.id}`}>Attendance details</Link>}
             {isConfirmed && <Link className={styles.primaryButton} to={`/session-started?sessionId=${session.id}`}>Complete session &amp; points</Link>}
             {session.meetingLink && <a className={styles.secondaryButton} href={session.meetingLink} target="_blank" rel="noreferrer">Join online session</a>}
             <button
               type="button"
               className={styles.primaryButton}
               disabled={!isConfirmed}
-              onClick={() => navigate("/arrived", { state: { ...meetupState, hasArrived: true } })}
+              onClick={() => navigate(`/arrived?sessionId=${session.id}`, { state: { ...meetupState, hasArrived: true } })}
             >
               I’ve arrived
             </button>
@@ -348,12 +357,13 @@ function SessionContent({ session, onUpdated }) {
         <aside className={`${styles.card} ${styles.sideCard}`}>
           <h2 className={styles.sideTitle}>Keep your plans up to date</h2>
           <p className={styles.sideText}>
-            {isPast
+            {status === "requested" && isPast ? "This request was never accepted. You can cancel it to release any reserved points." : isPast
               ? "This session has already taken place, so it can no longer be rescheduled or cancelled."
               : "Need to make a change? Let your learning partner know as early as possible."}
           </p>
 
           <div className={styles.sideActions}>
+            {session.bookingKind === "swap" && <p>Need different times? Cancel an unstarted swap and propose both lessons again. For a swap already underway, contact support.</p>}
             <button
               type="button"
               className={styles.secondaryButton}
@@ -366,8 +376,8 @@ function SessionContent({ session, onUpdated }) {
             <button
               type="button"
               className={styles.secondaryButton}
-              style={isPast ? BLURRED_STYLE : undefined}
-              disabled={!canChangePlans}
+              style={!canCancel ? BLURRED_STYLE : undefined}
+              disabled={!canCancel}
               onClick={() => setOpenModal("cancel")}
             >
               Cancel session
@@ -394,7 +404,7 @@ function SessionContent({ session, onUpdated }) {
       {openModal === "cancel" && (
         <Modal
           title="Cancel this session?"
-          description="The session will be marked cancelled. No points have been charged."
+          description="An unstarted swap cancels both lessons. For a points booking, the reserved points become available again. No completed lesson is refunded here."
           actionLabel={isCancelling ? "Cancelling…" : "Confirm cancellation"}
           onAction={handleCancel}
           onClose={closeModal}

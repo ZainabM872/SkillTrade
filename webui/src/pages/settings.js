@@ -1,11 +1,14 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/settings.css";
 import NavBar from "../components/NavBar";
 import { useCurrentUser } from "../user/CurrentUser";
 
 export default function Settings() {
   const currentUser = useCurrentUser();
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const [visibility, setVisibility] = useState("Everyone");
   const [preferences, setPreferences] = useState({
     skillMatching: true,
@@ -13,6 +16,23 @@ export default function Settings() {
     showActivity: true,
   });
   const [message, setMessage] = useState("");
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-SkillTrade-Request": "1",
+        },
+      });
+    } finally {
+      setLoggingOut(false);
+      navigate("/login", { replace: true });
+    }
+  }
 
   const togglePreference = (key) => {
     setPreferences((current) => ({
@@ -47,7 +67,7 @@ export default function Settings() {
           <form className="preferences-card" onSubmit={savePreferences}>
             <div className="card-heading">
               <div>
-                <h2>Privacy &amp; preferences</h2>
+                <h2>Privacy & preferences</h2>
                 <p>Personalize your profile and discovery experience.</p>
               </div>
             </div>
@@ -173,24 +193,17 @@ export default function Settings() {
             </section>
 
             <section className="account-actions">
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() =>
-                  setMessage("Password changes are not connected yet.")
-                }
-              >
+              <Link className="secondary-button" to="/change-password">
                 Change password
-              </button>
+              </Link>
 
               <button
                 className="secondary-button"
                 type="button"
-                onClick={() =>
-                  setMessage("Sign-out functionality is not connected yet.")
-                }
+                onClick={handleLogout}
+                disabled={loggingOut}
               >
-                Sign out
+                {loggingOut ? "Signing out..." : "Sign out"}
               </button>
 
               <Link className="back-profile-link" to="/profile">

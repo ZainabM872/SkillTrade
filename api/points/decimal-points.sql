@@ -11,6 +11,22 @@ CREATE TEMP TABLE point_audit_owner ON COMMIT DROP AS
 DROP VIEW skilltrade.point_balance_audit;
 ALTER TABLE skilltrade.users ALTER COLUMN point_balance TYPE numeric(12,1);
 ALTER TABLE skilltrade.point_transactions ALTER COLUMN amount TYPE numeric(12,1);
+-- Older Azure databases also stored listing and agreed session costs as integers.
+-- Convert all four fields together so 7.5 is never rounded along the payment path.
+DO $$ BEGIN
+ -- Skip columns that are already correct. PostgreSQL does not allow changing
+ -- a column type while an UPDATE OF trigger depends on that column.
+ IF EXISTS (SELECT 1 FROM information_schema.columns
+   WHERE table_schema='skilltrade' AND table_name='skill_listings' AND column_name='point_cost'
+   AND NOT (data_type='numeric' AND numeric_precision=6 AND numeric_scale=1)) THEN
+   ALTER TABLE skilltrade.skill_listings ALTER COLUMN point_cost TYPE numeric(6,1);
+ END IF;
+ IF EXISTS (SELECT 1 FROM information_schema.columns
+   WHERE table_schema='skilltrade' AND table_name='sessions' AND column_name='point_cost'
+   AND NOT (data_type='numeric' AND numeric_precision=6 AND numeric_scale=1)) THEN
+   ALTER TABLE skilltrade.sessions ALTER COLUMN point_cost TYPE numeric(6,1);
+ END IF;
+END $$;
 CREATE VIEW skilltrade.point_balance_audit AS
  SELECT u.user_id,u.point_balance,
  coalesce((SELECT sum(CASE WHEN p.to_user_id=u.user_id THEN p.amount ELSE -p.amount END)

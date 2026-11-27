@@ -1,3 +1,4 @@
+import ReliabilityBadge from '../components/ReliabilityBadge';
 import { useEffect, useState } from "react";
 import NavBar from "../components/NavBar";
 import "../styles/explore.css";
@@ -82,10 +83,10 @@ export default function Explore() {
     )
       return false;
 
-    // "15 points" becomes 15 (data type)
+    // Learning-only bookings cost one point per minute; swaps spend no points.
     if (
       isSet(filters.points, "Any cost") &&
-      Number(s.point_cost) > parseFloat(filters.points)
+      Number(s.duration_minutes) > parseFloat(filters.points)
     )
       return false;
 
@@ -206,8 +207,9 @@ export default function Explore() {
                 </span>
                 <span className="explore-card-rating">{s.description}</span>
                 <span className="explore-card-rating">{s.review_count ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)` : "No ratings yet"}</span>
+                <span className="explore-card-rating"><ReliabilityBadge value={s.reliability} total={s.reliability_sessions}/></span>
                 <span className="explore-card-price">
-                  {s.duration_minutes} minutes · {s.point_cost} points
+                  {s.duration_minutes} minutes · Swap or use {s.duration_minutes} points
                 </span>
               </button>
               <Link className="explore-report-link" to={`/community?type=listing&id=${s.listing_id}`} aria-label={`Report listing: ${s.title}`}>Report listing</Link>

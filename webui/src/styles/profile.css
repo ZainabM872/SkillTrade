@@ -463,6 +463,13 @@
   overflow-wrap: anywhere;
 }
 
+.learning-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .text-link {
   display: inline-block;
   color: var(--profile-purple) !important;
@@ -516,6 +523,38 @@
 
 .activity-link {
   margin-top: 16px;
+}
+
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 12px 16px;
+  border: 1px solid var(--profile-purple);
+  border-radius: 12px;
+  background: var(--profile-purple-light);
+  color: var(--profile-purple);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.logout-button:hover:not(:disabled) {
+  background: #e3deff;
+}
+
+.logout-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 /* Tablet */
@@ -613,10 +652,6 @@
 
   .profile-actions-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .profile-actions-list .secondary-button:last-child {
-    grid-column: 1 / -1;
   }
 
   .profile-dashboard {

@@ -1,5 +1,6 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import ReliabilityBadge from '../components/ReliabilityBadge';
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/profile.css";
 import { useAccountSummary } from "../hooks/AccountSummary";
 import NavBar from "../components/NavBar";
@@ -10,6 +11,26 @@ export default function Main() {
   const currentUser = useCurrentUser();
   const displayName = currentUser?.name || account?.name;
   const rating = !account ? "Rating unavailable" : account.review_count ? `${Number(account.average_rating).toFixed(1)} rating (${account.review_count} reviews)` : "No ratings yet";
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-SkillTrade-Request": "1",
+        },
+      });
+    } finally {
+      setLoggingOut(false);
+      navigate("/login", { replace: true });
+    }
+  }
+
   return (
     <div className="profile-page">
       {/* Global page header */}
@@ -37,6 +58,7 @@ export default function Main() {
               <p className="profile-rating">
                 <span aria-hidden="true">★</span> {rating}
               </p>
+              <p className="profile-rating"><ReliabilityBadge value={account?.reliability} total={account ? Number(account.attended)+Number(account.no_shows) : undefined}/></p>
             </div>
 
             <div className="points-summary">
@@ -58,8 +80,16 @@ export default function Main() {
                 Settings
               </Link>
               <Link to="/help" className="secondary-button">
-                Help &amp; FAQ
+                Help & FAQ
               </Link>
+              <button
+                type="button"
+                className="logout-button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                {loggingOut ? "Logging out..." : "Log out"}
+              </button>
             </div>
           </aside>
 
@@ -108,12 +138,14 @@ export default function Main() {
                 <p className="learning-description">
                   Stay curious. Your next skill is waiting.
                 </p>
-                <Link to="/meeting-location" className="text-link">
-                  Preview a guitar meeting location →
-                </Link>
-                <Link to="/explore" className="text-link">
-                  Explore skills →
-                </Link>
+                <div className="learning-links">
+                  <Link to="/meeting-location" className="text-link">
+                    Preview a guitar meeting location →
+                  </Link>
+                  <Link to="/explore" className="text-link">
+                    Explore skills →
+                  </Link>
+                </div>
               </div>
             </section>
 

@@ -1,5 +1,6 @@
 import "./App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import ProtectedRoute from "./pages/ProtectedRoute";
 import Intro from "./pages/intro";
 import Booking from "./pages/booking";
 import Sessions from "./pages/sessions";
@@ -18,6 +19,7 @@ import ContactSupport from "./pages/contact-support";
 import TeachingSessionDetails from "./pages/teaching-session-details";
 import CompletedSessionDetails from "./pages/completed-session-details";
 import TeachingLocations from "./pages/teaching-locations";
+import ChangePassword from "./pages/change-password";
 
 import RateSession from "./pages/rate-session";
 import LocationShared from "./pages/location-shared";
@@ -43,69 +45,62 @@ import SkillPoints from "./pages/skill-points";
 import { AccountProvider } from "./hooks/AccountSummary";
 import Community from "./pages/community";
 
+function Protected({ children }) {
+  return <ProtectedRoute>{children}</ProtectedRoute>;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <AccountProvider><CurrentUserProvider><Routes>
+        {/* Public routes */}
         <Route path="/" element={<Intro />} />
         <Route path="/login" element={<Intro startAtLogin />} />
         <Route path="/skill-points" element={<SkillPoints />} />
         <Route path="/community" element={<Community />} />
         <Route path="/moderation" element={<Community />} />
         <Route path="/administration" element={<Community />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="/sessions" element={<Sessions />} />
-        <Route path="/sessions/:id" element={<SessionDetails />} />
-        <Route path="/teach" element={<Teach />} />
-        <Route path="/teach/availability" element={<Availability />} />
-        <Route path="/teach/review-listing" element={<ReviewListing />} />
-        <Route path="/notifications" element={<Notifications />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/guidelines" element={<Guidelines />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/teaching-locations" element={<TeachingLocations />} />
-        <Route path="/settings" element={<Settings />} />
         <Route path="/reliability-faq" element={<ReliabilityFaq />} />
         <Route path="/skill-points-faq" element={<SkillPointsFaq />} />
-        <Route
-          path="/points"
-          element={<Navigate to="/skill-points" replace />}
-        />
+        <Route path="/points" element={<Navigate to="/skill-points" replace />} />
         <Route path="/reliability" element={<Navigate to="/reliability-faq" replace />} />
         <Route path="/help" element={<Help />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/reset-sent" element={<ResetSent />} />
         <Route path="/support-sent" element={<SupportSent />} />
         <Route path="/contact-support" element={<ContactSupport />} />
-        <Route
-          path="/teaching-session-details"
-          element={<TeachingSessionDetails />}
-        />
-        <Route path="/session-started" element={<SessionStarted />} />
-        <Route path="/arrived" element={<Arrived />} />
-        <Route path="/meeting-location" element={<MeetingLocation />} />
-        <Route path="/location-shared" element={<LocationShared />} />
-        <Route path="/rate-session" element={<RateSession />} />
-        <Route
-          path="/completed-session-details"
-          element={<CompletedSessionDetails />}
-        />{" "}
-        <Route path="/sessions" element={<Sessions />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="/sessions" element={<Sessions />} />
-        <Route path="/sessions/:id" element={<SessionDetails />} />
-        <Route path="/teach" element={<Teach />} />
-        <Route path="/teach/availability" element={<Availability />} />
-        <Route path="/homepage" element={<Home />} />
-        <Route path="/explore" element={<Explore />} />
         <Route path="/booking-faq" element={<BookingFAQ />} />
         <Route path="/cancellation-faq" element={<CancellationFAQ />} />
         <Route path="/noshow-faq" element={<NoShowFAQ />} />
         <Route path="/teaching-faq" element={<TeachingFAQ />} />
-        <Route path="/skills/:skillId" element={<SkillDetail />} />
-        <Route path="/mylisting/:listingId" element={<UserListing />} />
-        <Route path="/teach/meeting-details" element={<TeachingLocations />} />
 
+        {/* Protected routes */}
+        <Route path="/homepage" element={<Protected><Home /></Protected>} />
+        <Route path="/explore" element={<Protected><Explore /></Protected>} />
+        <Route path="/booking" element={<Protected><Booking /></Protected>} />
+        <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
+        <Route path="/sessions/:id" element={<Protected><SessionDetails /></Protected>} />
+        <Route path="/teach" element={<Protected><Teach /></Protected>} />
+        <Route path="/teach/availability" element={<Protected><Availability /></Protected>} />
+        <Route path="/teach/review-listing" element={<Protected><ReviewListing /></Protected>} />
+        <Route path="/teach/meeting-details" element={<Protected><TeachingLocations /></Protected>} />
+        <Route path="/teaching-locations" element={<Protected><TeachingLocations /></Protected>} />
+        <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
+        <Route path="/profile" element={<Protected><Profile /></Protected>} />
+        <Route path="/settings" element={<Protected><Settings /></Protected>} />
+        <Route path="/teaching-session-details" element={<Protected><TeachingSessionDetails /></Protected>} />
+        <Route path="/session-started" element={<Protected><SessionStarted /></Protected>} />
+        <Route path="/arrived" element={<Protected><Arrived /></Protected>} />
+        <Route path="/meeting-location" element={<Protected><MeetingLocation /></Protected>} />
+        <Route path="/location-shared" element={<Protected><LocationShared /></Protected>} />
+        <Route path="/rate-session" element={<Protected><RateSession /></Protected>} />
+        <Route path="/completed-session-details" element={<Protected><CompletedSessionDetails /></Protected>} />
+        <Route path="/skills/:skillId" element={<Protected><SkillDetail /></Protected>} />
+        <Route path="/mylisting/:listingId" element={<Protected><UserListing /></Protected>} />
+        <Route path="/change-password" element={<Protected><ChangePassword /></Protected>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></CurrentUserProvider></AccountProvider>
     </BrowserRouter>
   );

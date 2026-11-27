@@ -24,7 +24,7 @@ export function AccountProvider({ children }) {
         summary = { ...summary, role: user.role };
       }
       if (currentRequest !== requestNumber.current) return;
-      setAccount(summary); setError('');
+      setAccount(summary ? {...summary, point_balance: summary.available_points ?? summary.point_balance} : null); setError('');
     } catch { if (currentRequest === requestNumber.current) { setAccount(null); setError('Could not load your account.'); } }
   }, []);
   const invalidateRequests = useCallback(() => { requestNumber.current++; }, []);

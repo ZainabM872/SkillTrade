@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "../styles/homepage.css";
 import "../App.css";
 import { useNavigate } from "react-router-dom";
@@ -6,9 +6,53 @@ import Filters from "./filters";
 import NavBar from "../components/NavBar";
 import { useCurrentUser } from "../user/CurrentUser";
 
+function pickRandom(items, count) {
+  const remaining = [...items];
+  const picked = [];
+
+  while (picked.length < count && remaining.length > 0) {
+    const index = Math.floor(Math.random() * remaining.length);
+    picked.push(remaining[index]);
+    remaining.splice(index, 1);
+  }
+
+  return picked;
+}
+
 export default function Main() {
   const navigate = useNavigate();
   const currentUser = useCurrentUser();
+  const [featured, setFeatured] = useState([]);
+  const [featuredLoading, setFeaturedLoading] = useState(true);
+  const [featuredError, setFeaturedError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadFeatured() {
+      try {
+        const response = await fetch("/api/listings", {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Could not load skills.");
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error("Invalid listings response.");
+        setFeatured(pickRandom(data, 3));
+        setFeaturedLoading(false);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setFeaturedError(
+            "Could not load skills. Please refresh and try again.",
+          );
+          setFeaturedLoading(false);
+        }
+      }
+    }
+
+    loadFeatured();
+    return () => controller.abort();
+  }, []);
 
   const [showFilters, setShowFilters] = useState(false);
   const [query, setQuery] = useState("");
@@ -90,44 +134,52 @@ export default function Main() {
         </div>
 
         {/* clickable: each skill card */}
-        <div className="section-4">
-          <button
-            type="button"
-            className="section-5"
-            onClick={() => navigate("/skills/acoustic-guitar")}
-          >
-            <span className="pic-3" />
-            <span className="text-13">Acoustic guitar</span>
-            <span className="text-14">Alex Morgan · In person in Calgary</span>
-            <span className="text-15">View teacher ratings in Explore</span>
-            <span className="text-16">15 points / hour</span>
-          </button>
-
-          <button
-            type="button"
-            className="section-5"
-            onClick={() => navigate("/skills/conversational-korean")}
-          >
-            <span className="img-3" />
-            <span className="text-17">Conversational Korean</span>
-            <span className="text-18">Taylor Reed · Online</span>
-            <span className="text-19">View teacher ratings in Explore</span>
-            <span className="text-1a">15 points / hour</span>
-          </button>
-
-          <button
-            type="button"
-            className="section-5"
-            onClick={() => navigate("/skills/excel-basics")}
-          >
-            <span className="pic-4" />
-            <span className="text-1b">Excel basics</span>
-            <span className="text-1c">Jordan Blake · Online</span>
-            <span className="text-1d">View teacher ratings in Explore</span>
-            <span className="text-1e">15 points / hour</span>
-          </button>
-        </div>
-
+        {featuredLoading ? (
+          <p role="status">Loading skills...</p>
+        ) : featuredError ? (
+          <p role="alert">{featuredError}</p>
+        ) : featured.length > 0 ? (
+          <div className="section-4">
+            {featured.map((s) => (
+              <button
+                key={s.listing_id}
+                type="button"
+                className="section-5"
+                onClick={() => navigate(`/booking?listing=${s.listing_id}`)}
+              >
+                <span
+                  className="placeholder"
+                  aria-hidden="true"
+                  style={
+                    s.image_url
+                      ? { backgroundImage: `url(${s.image_url})` }
+                      : undefined
+                  }
+                />
+                <span className="text-13">{s.title}</span>
+                <span className="text-14">
+                  {s.teacher_name} ·{" "}
+                  {s.session_mode === "online"
+                    ? "Online"
+                    : s.session_mode === "in_person"
+                      ? "In person"
+                      : "Online or in person"}
+                </span>
+                <span className="text-15">
+                  {s.review_count
+                    ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)`
+                    : "No ratings yet"}
+                </span>
+                <span className="text-16">
+                  {s.duration_minutes} minutes · Swap or use {s.duration_minutes} points
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>No skills available yet.</p>
+        )}
+          
         {/* clickable: teach a new skill */}
         <button
           type="button"

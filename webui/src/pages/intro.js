@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import "../styles/intro.css";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export function LoginForm() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+
   async function submit(event) {
     event.preventDefault();
     if (saving) return;
@@ -18,8 +19,14 @@ export function LoginForm() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-SkillTrade-Request": "1" },
-        body: JSON.stringify({ email: fields.get("email"), password: fields.get("password") }),
+        headers: {
+          "Content-Type": "application/json",
+          "X-SkillTrade-Request": "1",
+        },
+        body: JSON.stringify({
+          email: fields.get("email"),
+          password: fields.get("password"),
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -34,6 +41,7 @@ export function LoginForm() {
       setSaving(false);
     }
   }
+
   return (
     <form onSubmit={submit}>
       <label htmlFor="intro-email">Email address</label>
@@ -67,6 +75,9 @@ export function LoginForm() {
           {showPassword ? "Hide" : "Show"}
         </button>
       </div>
+      <div className="forgot-password">
+        <Link to="/reset-password">Forgot password?</Link>
+      </div>
       <button className="primary" type="submit" disabled={saving}>
         {saving ? "Logging in…" : "Log in"}
       </button>
@@ -76,6 +87,7 @@ export function LoginForm() {
     </form>
   );
 }
+
 function DiscoverChapter() {
   return (
     <section className="chapter" id="discover" aria-label="Discover skills">
@@ -236,7 +248,7 @@ function LoginChapter({ onReplay }) {
           <p>Log in to keep learning.</p>
           <LoginForm />
           <div className="prototype">
-            New to SkillTrade? <a href="signup">Create an account</a>
+            New to SkillTrade? <Link to="/signup">Create an account</Link>
           </div>
         </div>
       </div>
@@ -286,6 +298,7 @@ export default function Intro({ startAtLogin = false }) {
     const pendingTimers = timers.current;
     let frame = null;
     let active = 0;
+
     function update() {
       frame = null;
       const y = window.scrollY;
@@ -320,9 +333,11 @@ export default function Intro({ startAtLogin = false }) {
           : `translate(-50%,-50%) scale(${1 + i * 0.35 + ((y / window.innerHeight) % 1) * 0.22}) rotate(${y * 0.01}deg)`;
       });
     }
+
     function schedule() {
       if (frame === null) frame = requestAnimationFrame(update);
     }
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) =>
@@ -331,12 +346,16 @@ export default function Intro({ startAtLogin = false }) {
       },
       { threshold: 0.16 },
     );
+
     chapters.forEach((chapter) => observer.observe(chapter));
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     motion.addEventListener("change", schedule);
-    if (startAtLogin) chapters[3].scrollIntoView({ behavior: "instant", block: "start" });
+    if (startAtLogin) {
+      chapters[3].scrollIntoView({ behavior: "instant", block: "start" });
+    }
     update();
+
     return () => {
       observer.disconnect();
       window.removeEventListener("scroll", schedule);
