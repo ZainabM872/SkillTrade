@@ -1,3 +1,4 @@
+import LivePoints from "../components/LivePoints";
 
 import React from "react";
 import { Link, NavLink } from "react-router-dom";
@@ -24,7 +25,7 @@ export default function CompletedSessionDetails() {
         <div className="cs-header-actions">
           <Link to="/profile" className="cs-points">
             <span aria-hidden="true">✦</span>
-            <span>120 points</span>
+            <span><LivePoints /></span>
           </Link>
           <Link
             to="/sessions"

@@ -151,6 +151,7 @@ export default function ReviewListing({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-SkillTrade-Request': '1',
           Accept: 'application/json'
         },
         body: JSON.stringify(payload)

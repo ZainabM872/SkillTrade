@@ -29,18 +29,18 @@ const questions = [
   {
     question: "Where can I see my balance?",
     paragraphs: [
-      "Open Profile and look for Skill Points. That shows your current balance.",
+      "Open Your skill points to see your saved balance and point history.",
       "The session cost and your available balance are different: one is what a session requires, and the other is what you have available.",
     ],
-    link: { to: "/profile", label: "View your profile" },
+    link: { to: "/skill-points", label: "View your points" },
   },
   {
     question: "What happens after a session?",
     paragraphs: [
-      "Confirm attendance, leave a rating, and complete the skill-point steps shown in the app.",
+      "After the scheduled end, both participants confirm the session. Once both confirmations are saved, the agreed cost transfers from learner to teacher exactly once. You can then leave a rating.",
       "Your star rating describes the teaching experience. Reliability reflects attendance and no-shows separately.",
     ],
-    link: { to: "/rate-session", label: "Preview rating a session" },
+    link: { to: "/rate-session", label: "Rate a completed session" },
   },
   {
     question: "What if a session is cancelled or someone misses it?",
