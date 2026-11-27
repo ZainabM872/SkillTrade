@@ -55,7 +55,7 @@ export default function SessionStarted() {
 
   return (
     <div className="session-started-page">
-      <NavBar initials="SM" points={120} />
+      <NavBar />
       <main className="ss-main">
         <Link className="flow-back" to="/help">Help</Link>
         <Link className="flow-back" to={session.format === "Online" ? "/sessions" : "/arrived"} state={sessionState} aria-label="Back to arrival details">← {session.format === "Online" ? "Back to sessions" : "Back to arrival details"}</Link>

@@ -4,9 +4,11 @@ import "../App.css";
 import { useNavigate } from "react-router-dom";
 import Filters from "./filters";
 import NavBar from "../components/NavBar";
+import { useCurrentUser } from "../user/CurrentUser";
 
 export default function Main() {
   const navigate = useNavigate();
+  const currentUser = useCurrentUser();
 
   const [showFilters, setShowFilters] = useState(false);
   const [query, setQuery] = useState("");
@@ -25,16 +27,14 @@ export default function Main() {
   return (
     <main>
       {/* top banner with logo, points, and navigation links */}
-      <NavBar
-        // PLACEHOLDER PLEASE CHANGE
-        points={"120"}
-        initials={"SM"}
-      />
+      <NavBar />
 
       {/* main content area with welcome message, search bar, and featured skills */}
       <div className="page">
         <span className="text-7">YOUR COMMUNITY. YOUR CURIOSITY.</span>
-        <span className="text-8">What will you learn next, Sara?</span>
+        <span className="text-8">
+          What will you learn next{currentUser?.name ? `, ${currentUser.name}` : ""}?
+        </span>
         <span className="text-9">
           Find your next skill, share your own, and make room for something new.
         </span>

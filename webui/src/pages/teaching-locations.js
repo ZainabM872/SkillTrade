@@ -284,7 +284,7 @@ export default function TeachingLocations() {
 
   return (
     <div className="teaching-locations-page">
-      <NavBar points={120} initials="SM" />
+      <NavBar />
 
       <main className="tl-main">
         <Link className="flow-back" to="/help">Help</Link>
