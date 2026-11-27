@@ -7,6 +7,7 @@ const {createRatingRoutes}=require('../ratings/routes');
 test('PostgreSQL: real booking IDs, acceptance, rescheduling, cancellation, settlement and saved reviews',{skip:!process.env.BOOKING_TEST_DATABASE},async t=>{
  assert.match(process.env.BOOKING_TEST_DATABASE,/^skilltrade_bookings_test_\d+$/);
  const pool=new Pool({host:'127.0.0.1',port:3307,user:'postgres',database:process.env.BOOKING_TEST_DATABASE,password:fs.readFileSync(path.join(__dirname,'../../secrets/db_password.txt'),'utf8').trim()});t.after(()=>pool.end());
+ await pool.query("INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES(2,120,'grant','booking-test-funding')");
  const password='isolated-booking-test';await pool.query('UPDATE skilltrade.users SET password_hash=$1',[await argon2.hash(password)]);
  const listing=(await pool.query("INSERT INTO skilltrade.skill_listings(teacher_id,category_id,title,description,difficulty,session_mode,duration_minutes,point_cost,status) VALUES(1,1,'Booking test','Real availability','Beginner','online',30,999,'active') RETURNING listing_id,point_cost")).rows[0];
  assert.equal(Number(listing.point_cost),7.5); // Database overrides a forged listing price too.
@@ -45,8 +46,8 @@ test('PostgreSQL: real booking IDs, acceptance, rescheduling, cancellation, sett
  const confirm=actor=>call(actor,`/api/point-sessions/${id}/confirm`,'POST',{confirmed:true});
  assert.equal((await confirm('sam')).settled,false);assert.equal((await confirm('alex')).settled,true);
  await Promise.all([confirm('sam'),confirm('alex'),confirm('sam')]);
- assert.equal((await pool.query("SELECT count(*)::int n FROM skilltrade.point_transactions WHERE session_id=$1 AND type='session'",[id])).rows[0].n,1);
- assert.equal(Number((await pool.query('SELECT amount FROM skilltrade.point_transactions WHERE session_id=$1',[id])).rows[0].amount),7.5);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM skilltrade.point_transactions WHERE session_id=$1 AND type='reward'",[id])).rows[0].n,1);
+ assert.equal(Number((await pool.query('SELECT amount FROM skilltrade.point_transactions WHERE session_id=$1 AND type=\'reward\'',[id])).rows[0].amount),7.5);
  await call('sam',`/api/sessions/${id}/rating`,'PUT',{rating:5,comment:'A helpful real session'});
  await call('sam',`/api/sessions/${id}/rating`,'PUT',{rating:4,comment:'Updated feedback'});
  assert.equal((await call('sam',`/api/sessions/${id}/rating`)).review.comment,'Updated feedback');

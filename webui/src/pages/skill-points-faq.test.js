@@ -19,13 +19,13 @@ test("shows the saved six answers with the introductory answer open", () => {
   expect(container.querySelectorAll("details")).toHaveLength(6);
   expect(container.querySelectorAll("details[open]")).toHaveLength(1);
   expect(screen.getByText("What are skill points?").closest("details")).toHaveAttribute("open");
-  expect(screen.getByText("Example listing · Not your balance")).toBeInTheDocument();
+  expect(screen.getByText("Learning-only booking · Not your balance")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Clear", exact: true })).not.toBeInTheDocument();
 });
 
 test("searches answer text case-insensitively and clear restores the initial view", () => {
   renderPage();
-  searchFor("  DURATION  ");
+  searchFor("  FOUR HOURS  ");
   expect(screen.getByRole("status")).toHaveTextContent("1 matching answer");
   const answer = screen.getByText("How many points does a session cost?").closest("details");
   expect(answer).toHaveAttribute("open");

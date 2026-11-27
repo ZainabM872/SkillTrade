@@ -53,3 +53,17 @@ New listings and bookings cost 15 points per hour (30/60/90 minutes = 7.5/15/22.
 For an existing database, review/apply `api/bookings/schema.sql`, `api/points/decimal-points.sql`, and `api/points/hourly-rate.sql` as explicit migrations before running the updated app. These were tested on disposable databases, not applied to shared Azure. Never rerun the full schema/seed against an existing database. The rate migration does not silently reprice existing listings or agreed sessions.
 
 Booking integration tests use BOOKING_TEST_DATABASE matching `skilltrade_bookings_test_<digits>`. They exercise actual PostgreSQL booking IDs, stale slots, participant permissions, teacher acceptance, counterparty acceptance after rescheduling, completion, exactly-once fractional payments, review edits and cancellation of hidden offers. Time is advanced only in the disposable test fixture.
+
+## Existing bookings and Azure decimal support (November 27, 2026)
+
+A saved booking keeps its agreed cost, duration and format when the teacher later edits the listing. The session's saved start/end times already record its duration, so no new columns are needed. New bookings still match the current listing. Rescheduling can move a booking without changing its agreed duration, and the existing double-booking and participant checks stay in place.
+
+For an existing database, the focused migrations are:
+
+1. `api/points/decimal-points.sql`: preserve existing values while converting balances, ledger amounts, listing costs and session costs to decimal types. All four must support 7.5; changing just balances and transfers is not enough. The audit view's owner and permissions are restored.
+2. `api/bookings/preserve-booking-terms.sql`: replace only `validate_session()` so status changes do not revalidate a saved agreement against a later listing edit. The existing function identity, trigger and permissions are preserved.
+3. `api/points/hourly-rate.sql`: enforce 15 points per hour for new or explicitly repriced listings. Historical listings and session prices are not rewritten.
+
+Back up the database first. Do not rerun the full schema or seed. These changes were rehearsed against a disposable restored Azure backup, including a 7.5-point payment and rating after a listing edit. Verification compares saved user, ledger, session and listing records before and after migration, checks the audit view's access, and requires zero balance/ledger discrepancies. No test bookings or payments are created in the shared database.
+
+The regression test also confirms that an existing booking cannot silently change its cost or duration, repeat confirmation cannot pay twice, and the precision migration can run again after the hourly-rate trigger exists.

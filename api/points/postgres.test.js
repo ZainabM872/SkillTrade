@@ -7,11 +7,23 @@ test('PostgreSQL: completion, exact-once decimal payments, balances, history and
  assert.match(process.env.POINTS_TEST_DATABASE,/^skilltrade_points_test_\d+$/);
  const pool=new Pool({host:'127.0.0.1',port:3307,user:'postgres',database:process.env.POINTS_TEST_DATABASE,password:fs.readFileSync(path.join(__dirname,'../../secrets/db_password.txt'),'utf8').trim()});t.after(()=>pool.end());
  // Verify an old whole-point schema can migrate without losing balances or its view permissions.
- await pool.query('DROP VIEW skilltrade.point_balance_audit; ALTER TABLE skilltrade.users ALTER COLUMN point_balance TYPE integer; ALTER TABLE skilltrade.point_transactions ALTER COLUMN amount TYPE integer; CREATE VIEW skilltrade.point_balance_audit AS SELECT user_id,point_balance FROM skilltrade.users; GRANT SELECT ON skilltrade.point_balance_audit TO PUBLIC');
+ await pool.query('DROP TRIGGER IF EXISTS listing_hourly_rate ON skilltrade.skill_listings; DROP VIEW skilltrade.point_balance_audit; ALTER TABLE skilltrade.users ALTER COLUMN point_balance TYPE integer; ALTER TABLE skilltrade.point_transactions ALTER COLUMN amount TYPE integer; ALTER TABLE skilltrade.skill_listings ALTER COLUMN point_cost TYPE integer; ALTER TABLE skilltrade.sessions ALTER COLUMN point_cost TYPE integer; CREATE VIEW skilltrade.point_balance_audit AS SELECT user_id,point_balance FROM skilltrade.users; GRANT SELECT ON skilltrade.point_balance_audit TO PUBLIC');
  const before=(await pool.query('SELECT user_id,point_balance::text FROM skilltrade.users ORDER BY user_id')).rows;
  await pool.query(fs.readFileSync(path.join(__dirname,'decimal-points.sql'),'utf8'));
+ await pool.query(fs.readFileSync(path.join(__dirname,'hourly-rate.sql'),'utf8'));
+ // Running the migration again must also work after the rate trigger exists.
+ await pool.query(fs.readFileSync(path.join(__dirname,'decimal-points.sql'),'utf8'));
+
  assert.deepEqual((await pool.query('SELECT user_id,trunc(point_balance)::int::text AS point_balance FROM skilltrade.users ORDER BY user_id')).rows,before);
  assert.equal((await pool.query("SELECT has_table_privilege('public','skilltrade.point_balance_audit','SELECT') AS allowed")).rows[0].allowed,true);
+ const decimalColumns=(await pool.query("SELECT data_type,numeric_scale FROM information_schema.columns WHERE table_schema='skilltrade' AND ((table_name='users' AND column_name='point_balance') OR (table_name='point_transactions' AND column_name='amount') OR (table_name IN ('skill_listings','sessions') AND column_name='point_cost'))")).rows;
+ assert.equal(decimalColumns.length,4);assert.ok(decimalColumns.every(column=>column.data_type==='numeric'&&column.numeric_scale===1));
+
+ // Replacing the validation function keeps its identity, so its existing trigger
+ // and permissions stay attached on databases created before this fix.
+ const functionId=(await pool.query("SELECT 'skilltrade.validate_session()'::regprocedure::oid AS id")).rows[0].id;
+ await pool.query(fs.readFileSync(path.join(__dirname,'../bookings/preserve-booking-terms.sql'),'utf8'));
+ assert.equal((await pool.query("SELECT 'skilltrade.validate_session()'::regprocedure::oid AS id")).rows[0].id,functionId);
  const password='isolated-point-test';await pool.query('UPDATE skilltrade.users SET password_hash=$1',[await argon2.hash(password)]);
  const auth=createAuthRoutes({pool}),points=createPointRoutes({pool,authenticate:auth.authenticate,isProtectedWrite}),ratings=createRatingRoutes({pool,authenticate:auth.authenticate,isProtectedWrite});
  const server=http.createServer(async(req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(await auth.handleAuthRequest(req,res,p))return;if(await points(req,res,p))return;if(await ratings(req,res,p))return;res.writeHead(404);res.end('{}')});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -55,6 +67,27 @@ test('PostgreSQL: completion, exact-once decimal payments, balances, history and
  assert.equal(Number((await call('sam','/api/points')).account.point_balance),22.5);
  await pool.query('ALTER TABLE skilltrade.point_transactions DROP CONSTRAINT force_payment_failure');await confirm('sam',rollback);
  assert.equal((await pool.query('SELECT count(*)::int n FROM skilltrade.point_balance_audit WHERE point_balance <> ledger_balance')).rows[0].n,0);
+ // A listing edit must not change an existing booking's agreed payment,
+ // duration or format, or block its completion and rating.
+ const agreed=await fixture(7.5,"now()-interval '50 days'");
+ const original=(await pool.query('SELECT * FROM skilltrade.sessions WHERE session_id=$1',[agreed])).rows[0];
+ const balancesBefore=(await pool.query('SELECT user_id,point_balance FROM skilltrade.users WHERE user_id IN (1,2) ORDER BY user_id')).rows;
+ await pool.query("UPDATE skilltrade.skill_listings SET duration_minutes=90,session_mode='in_person',status='hidden' WHERE listing_id=$1",[original.listing_id]);
+ await confirm('alex',agreed);assert.equal((await confirm('sam',agreed)).settled,true);
+ await confirm('sam',agreed);
+ const unchanged=(await pool.query('SELECT * FROM skilltrade.sessions WHERE session_id=$1',[agreed])).rows[0];
+ assert.equal(unchanged.mode,'online');assert.equal(Number(unchanged.point_cost),7.5);
+ assert.equal(+new Date(unchanged.end_time)-+new Date(unchanged.start_time),30*60000);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM skilltrade.point_transactions WHERE session_id=$1',[agreed])).rows[0].n,1);
+ const balancesAfter=(await pool.query('SELECT user_id,point_balance FROM skilltrade.users WHERE user_id IN (1,2) ORDER BY user_id')).rows;
+ assert.equal(Number(balancesAfter[0].point_balance),Number(balancesBefore[0].point_balance)+7.5);
+ assert.equal(Number(balancesAfter[1].point_balance),Number(balancesBefore[1].point_balance)-7.5);
+ await call('sam',`/api/sessions/${agreed}/rating`,'PUT',{rating:5,comment:'Saved after the listing changed'});
+ assert.equal((await call('sam',`/api/sessions/${agreed}/rating`)).review.rating,5);
+ // Frozen terms are still protected, and new bookings still match today's offer.
+ await assert.rejects(pool.query("UPDATE skilltrade.sessions SET end_time=end_time+interval '30 minutes' WHERE session_id=$1",[agreed]),/Agreed session duration/);
+ await assert.rejects(pool.query('UPDATE skilltrade.sessions SET point_cost=99 WHERE session_id=$1',[agreed]),/cost cannot change/);
+ await assert.rejects(pool.query("INSERT INTO skilltrade.sessions(listing_id,teacher_id,learner_id,start_time,end_time,mode,meeting_link,point_cost,status) VALUES(2,2,1,now()+interval '100 days',now()+interval '100 days 30 minutes','online','https://example.com/test',15,'requested')"),/Session length must match/);
  // A previously paid completed session is never charged again.
  await confirm('alex','1');assert.equal((await pool.query('SELECT count(*)::int n FROM skilltrade.point_transactions WHERE session_id=1')).rows[0].n,1);
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import SavedAttendance from "./attendance";
 import NavBar from "../components/NavBar";
 import "../styles/arrived.css";
 
@@ -10,6 +11,11 @@ const exampleSession = {
 };
 
 export default function Arrived() {
+  const location = useLocation();
+  const id = new URLSearchParams(location.search).get('sessionId') || location.state?.session?.session_id;
+  return id ? <SavedAttendance key={id} sessionId={String(id)}/> : <ArrivalPreview/>;
+}
+function ArrivalPreview() {
   const location = useLocation();
   const session = location.state?.session || exampleSession;
   const instructions = location.state?.instructions || "Meet by the Dairy Queen in Mac Hall.";

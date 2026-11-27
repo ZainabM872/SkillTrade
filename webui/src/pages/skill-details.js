@@ -124,7 +124,7 @@ export default function SkillDetail() {
             {/* ---------- booking card ---------- */}
             <aside className="skill-booking">
               <h2 className="skill-booking-title">Your next new skill</h2>
-              <p className="skill-price">{skill.points} points / hour</p>
+              <p className="skill-price">Skill swap or 60 points / hour</p>
               <p className="skill-booking-sub">
                 {skill.minutes}-minute session · {skill.format}
               </p>
