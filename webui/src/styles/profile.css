@@ -463,6 +463,13 @@
   overflow-wrap: anywhere;
 }
 
+.learning-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .text-link {
   display: inline-block;
   color: var(--profile-purple) !important;
@@ -645,10 +652,6 @@
 
   .profile-actions-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .profile-actions-list .secondary-button:last-child {
-    grid-column: 1 / -1;
   }
 
   .profile-dashboard {

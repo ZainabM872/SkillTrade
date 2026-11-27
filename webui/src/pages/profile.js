@@ -58,6 +58,9 @@ export default function Main() {
             </div>
 
             <div className="profile-actions-list">
+              <Link to="/settings" className="secondary-button">
+                Settings
+              </Link>
               <Link to="/help" className="secondary-button">
                 Help & FAQ
               </Link>
@@ -117,12 +120,14 @@ export default function Main() {
                 <p className="learning-description">
                   Stay curious. Your next skill is waiting.
                 </p>
-                <Link to="/meeting-location" className="text-link">
-                  Preview a guitar meeting location →
-                </Link>
-                <Link to="/explore" className="text-link">
-                  Explore skills →
-                </Link>
+                <div className="learning-links">
+                  <Link to="/meeting-location" className="text-link">
+                    Preview a guitar meeting location →
+                  </Link>
+                  <Link to="/explore" className="text-link">
+                    Explore skills →
+                  </Link>
+                </div>
               </div>
             </section>
 
