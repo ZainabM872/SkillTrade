@@ -405,7 +405,7 @@ function SessionContent({ session, onUpdated }) {
       {openModal === "cancelled" && (
         <Modal
           title="Session cancelled"
-          description="Your learning partner will see the updated status in Sessions."
+          description="Your learning partner has been notified. The cancelled session is in Past sessions."
           actionLabel="Back to sessions"
           onAction={() => navigate(SESSIONS_ROUTE)}
           onClose={() => navigate(SESSIONS_ROUTE)}

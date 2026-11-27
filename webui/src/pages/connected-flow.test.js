@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import Booking from "./booking";
+import Sessions from "./sessions";
+import Notifications from "./notifications";
 import MeetingLocation from "./meeting-location";
 import LocationShared from "./location-shared";
 import Arrived from "./arrived";
@@ -36,10 +38,11 @@ function flow(entry) {
     <Route path="/session-started" element={<SessionStarted />} />
     <Route path="/rate-session" element={<RateSession />} />
     <Route path="/sessions/:id" element={<SessionDetails />} />
-    <Route path="/sessions" element={<h1>Your sessions</h1>} />
+    <Route path="/sessions" element={<Sessions />} />
     <Route path="/teach/availability" element={<Availability />} />
     <Route path="/teach/meeting-details" element={<TeachingLocations />} />
     <Route path="/teach/review-listing" element={<ReviewListing />} />
+    <Route path="/notifications" element={<Notifications />} />
   </Routes></MemoryRouter>);
 }
 const listing = {
@@ -60,6 +63,28 @@ function realBooking({mode='online',error=false}={}) {
   return {ok:true,json:async()=>data};
  });
 }
+test('cancelled sessions leave Upcoming and remain available in Past history',async()=>{
+ const cancelled={session_id:'42',listing_id:'7',title:'Cancelled ceramics',teacher_id:'1',learner_id:'2',teacher_name:'Casey Lee',learner_name:'Sam',your_role:'learning',status:'cancelled',mode:'online',start_time:'2030-12-01T20:00:00Z',end_time:'2030-12-01T21:30:00Z',point_cost:'22.5',category:'Art'};
+ global.fetch=jest.fn(async url=>{
+  if(url==='/api/sessions') return {ok:true,json:async()=>({sessions:[cancelled]})};
+  if(url==='/api/auth/me') return {ok:true,json:async()=>({user:{name:'Sam',email:'sam@example.com',points:0,userId:'2'}})};
+  return {ok:true,json:async()=>({})};
+ });
+ flow('/sessions');
+ expect(await screen.findByText('No upcoming sessions yet. Explore skills to book your first one.')).toBeInTheDocument();
+ userEvent.click(screen.getByRole('button',{name:'Past'}));
+ expect(await screen.findByRole('heading',{name:'Cancelled ceramics'})).toBeInTheDocument();
+});
+test('cancellation notifications link to the affected session',async()=>{
+ global.fetch=jest.fn(async url=>{
+  if(url==='/api/notifications') return {ok:true,json:async()=>({notifications:[{notification_id:'8',session_id:'42',type:'session_cancelled',message:'Sam cancelled your Ceramics session.'}]})};
+  if(url==='/api/auth/me') return {ok:true,json:async()=>({user:{name:'Casey Lee',email:'casey@example.com',points:0,userId:'1'}})};
+  return {ok:true,json:async()=>({})};
+ });
+ flow('/notifications');
+ expect(await screen.findByText('Sam cancelled your Ceramics session.')).toBeInTheDocument();
+ expect(screen.getByRole('link',{name:'View session'})).toHaveAttribute('href','/sessions/42');
+});
 test('booking saves the selected real slot and opens its database session',async()=>{
  realBooking();flow('/booking?listing=7');
  userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));

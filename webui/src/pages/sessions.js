@@ -133,7 +133,9 @@ export default function SessionsPage() {
     return allSessions
       .filter((s) => {
         const isUpcoming = new Date(s.endsAt).getTime() >= now;
-        return when === 'upcoming' ? isUpcoming : !isUpcoming;
+        return when === 'upcoming'
+          ? isUpcoming && s.status !== 'cancelled'
+          : !isUpcoming || s.status === 'cancelled';
       })
       .filter((s) => role === 'all' || s.role === role)
       .sort((a, b) => {
