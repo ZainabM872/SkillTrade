@@ -1,9 +1,29 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/profile.css";
 import NavBar from "../components/NavBar";
 
 export default function Main() {
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-SkillTrade-Request": "1",
+        },
+      });
+    } finally {
+      setLoggingOut(false);
+      navigate("/login", { replace: true });
+    }
+  }
+
   return (
     <div className="profile-page">
       {/* Global page header */}
@@ -38,18 +58,17 @@ export default function Main() {
             </div>
 
             <div className="profile-actions-list">
-              <Link to="/skill-points-faq" className="secondary-button">
-                How points work
-              </Link>
-              <Link to="/teaching-locations" className="secondary-button">
-                Teaching locations
-              </Link>
-              <Link to="/settings" className="secondary-button">
-                Settings
-              </Link>
               <Link to="/help" className="secondary-button">
-                Help &amp; FAQ
+                Help & FAQ
               </Link>
+              <button
+                type="button"
+                className="logout-button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                {loggingOut ? "Logging out..." : "Log out"}
+              </button>
             </div>
           </aside>
 

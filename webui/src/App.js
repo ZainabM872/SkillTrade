@@ -1,6 +1,6 @@
 import "./App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import ProtectedRoute from "./ProtectedRoute";
+import ProtectedRoute from "./pages/ProtectedRoute";
 import Intro from "./pages/intro";
 import Booking from "./pages/booking";
 import Sessions from "./pages/sessions";
