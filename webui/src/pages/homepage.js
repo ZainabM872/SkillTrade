@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import Filters from "./filters";
 import NavBar from "../components/NavBar";
 import { useCurrentUser } from "../user/CurrentUser";
+import { useOnlineStatus } from "../hooks/checkOnlineStatus";
 
 function pickRandom(items, count) {
   const remaining = [...items];
@@ -25,12 +26,21 @@ export default function Main() {
   const [featured, setFeatured] = useState([]);
   const [featuredLoading, setFeaturedLoading] = useState(true);
   const [featuredError, setFeaturedError] = useState("");
+  const online = useOnlineStatus();
 
   useEffect(() => {
+    if (!online) {
+      setFeaturedLoading(false);
+      setFeaturedError("You’re offline. We’ll reload when you reconnect.");
+      return;
+    }
+
     const controller = new AbortController();
 
     async function loadFeatured() {
       try {
+        setFeaturedError("");
+        setFeaturedLoading(true);
         const response = await fetch("/api/listings", {
           signal: controller.signal,
           headers: { Accept: "application/json" },
@@ -52,7 +62,7 @@ export default function Main() {
 
     loadFeatured();
     return () => controller.abort();
-  }, []);
+  }, [online]);
 
   const [showFilters, setShowFilters] = useState(false);
   const [query, setQuery] = useState("");
@@ -77,7 +87,8 @@ export default function Main() {
       <div className="page">
         <span className="text-7">YOUR COMMUNITY. YOUR CURIOSITY.</span>
         <span className="text-8">
-          What will you learn next{currentUser?.name ? `, ${currentUser.name}` : ""}?
+          What will you learn next
+          {currentUser?.name ? `, ${currentUser.name}` : ""}?
         </span>
         <span className="text-9">
           Find your next skill, share your own, and make room for something new.
@@ -171,7 +182,10 @@ export default function Main() {
                     : "No ratings yet"}
                 </span>
                 <span className="text-16">
-                  {s.duration_minutes} minutes · {s.is_community ? 'Free community session' : `Swap or use ${s.duration_minutes} points`}
+                  {s.duration_minutes} minutes ·{" "}
+                  {s.is_community
+                    ? "Free community session"
+                    : `Swap or use ${s.duration_minutes} points`}
                 </span>
               </button>
             ))}
@@ -179,7 +193,7 @@ export default function Main() {
         ) : (
           <p>No skills available yet.</p>
         )}
-          
+
         {/* clickable: teach a new skill */}
         <button
           type="button"

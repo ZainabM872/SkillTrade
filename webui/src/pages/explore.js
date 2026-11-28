@@ -1,9 +1,10 @@
-import ReliabilityBadge from '../components/ReliabilityBadge';
+import ReliabilityBadge from "../components/ReliabilityBadge";
 import { useEffect, useState } from "react";
 import NavBar from "../components/NavBar";
 import "../styles/explore.css";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import Filters from "./filters";
+import { useOnlineStatus } from "../hooks/checkOnlineStatus";
 
 export default function Explore() {
   const navigate = useNavigate();
@@ -15,16 +16,27 @@ export default function Explore() {
   const location = useLocation();
   const [filters, setFilters] = useState(location.state?.filters ?? {});
 
+  const online = useOnlineStatus();
+  const [setFeaturedLoading] = useState(true);
+  const [setFeaturedError] = useState("");
+
   const handleApplyFilters = (values) => {
     setFilters(values);
     setShowFilters(false);
   };
 
   useEffect(() => {
+    if (!online) {
+      setLoading(false);
+      setError("You’re offline. We’ll reload when you reconnect.");
+      return;
+    }
     const controller = new AbortController();
 
     async function loadSkills() {
       try {
+        setError("");
+        setLoading(true);
         const response = await fetch("/api/listings", {
           signal: controller.signal,
           headers: { Accept: "application/json" },
@@ -44,7 +56,7 @@ export default function Explore() {
 
     loadSkills();
     return () => controller.abort();
-  }, []);
+  }, [online]);
 
   const categories = [
     "All",
@@ -72,7 +84,8 @@ export default function Explore() {
       return false;
 
     // "In person" and "Online" also include listings offered both ways
-    if (filters.points === 'Free community sessions' && !s.is_community) return false;
+    if (filters.points === "Free community sessions" && !s.is_community)
+      return false;
     const type = filters.sessionType;
     if (type === "In person" && s.session_mode === "online") return false;
     if (type === "Online" && s.session_mode === "in_person") return false;
@@ -87,7 +100,8 @@ export default function Explore() {
     // Learning-only bookings cost half a point per minute; swaps spend no points.
     if (
       isSet(filters.points, "Any cost") &&
-      (s.is_community ? 0 : Number(s.duration_minutes) / 2) > parseFloat(filters.points)
+      (s.is_community ? 0 : Number(s.duration_minutes) / 2) >
+        parseFloat(filters.points)
     )
       return false;
 
@@ -178,42 +192,60 @@ export default function Explore() {
           <div className="explore-grid">
             {visible.map((s) => (
               <article className="explore-card-group" key={s.listing_id}>
-              <button
-                type="button"
-                className="explore-card"
-                aria-label={`Book ${s.title}`}
-                onClick={() => navigate(`/booking?listing=${s.listing_id}`)}
-              >
-                <span
-                  className={`explore-card-thumb explore-card-thumb--${
-                    s.category === "Music"
-                      ? "guitar"
-                      : s.category === "Photography"
-                        ? "photo"
-                        : s.category === "Languages"
-                          ? "korean"
-                          : "tech"
-                  }`}
+                <button
+                  type="button"
+                  className="explore-card"
+                  aria-label={`Book ${s.title}`}
+                  onClick={() => navigate(`/booking?listing=${s.listing_id}`)}
                 >
-                  {s.category}
-                </span>
-                <span className="explore-card-title">{s.title}</span>
-                <span className="explore-card-meta">
-                  {s.teacher_name} ·{" "}
-                  {s.session_mode === "online"
-                    ? "Online"
-                    : s.session_mode === "in_person"
-                      ? "In person"
-                      : "Online or in person"}
-                </span>
-                <span className="explore-card-rating">{s.description}</span>
-                <span className="explore-card-rating">{s.review_count ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)` : "No ratings yet"}</span>
-                <span className="explore-card-rating"><ReliabilityBadge value={s.reliability} total={s.reliability_sessions}/></span>
-                <span className="explore-card-price">
-                  {s.duration_minutes} minutes · {s.is_community ? 'Free community session' : `Swap or use ${s.duration_minutes} points`}
-                </span>
-              </button>
-              <Link className="explore-report-link" to={`/community?type=listing&id=${s.listing_id}`} aria-label={`Report listing: ${s.title}`}>Report listing</Link>
+                  <span
+                    className={`explore-card-thumb explore-card-thumb--${
+                      s.category === "Music"
+                        ? "guitar"
+                        : s.category === "Photography"
+                          ? "photo"
+                          : s.category === "Languages"
+                            ? "korean"
+                            : "tech"
+                    }`}
+                  >
+                    {s.category}
+                  </span>
+                  <span className="explore-card-title">{s.title}</span>
+                  <span className="explore-card-meta">
+                    {s.teacher_name} ·{" "}
+                    {s.session_mode === "online"
+                      ? "Online"
+                      : s.session_mode === "in_person"
+                        ? "In person"
+                        : "Online or in person"}
+                  </span>
+                  <span className="explore-card-rating">{s.description}</span>
+                  <span className="explore-card-rating">
+                    {s.review_count
+                      ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)`
+                      : "No ratings yet"}
+                  </span>
+                  <span className="explore-card-rating">
+                    <ReliabilityBadge
+                      value={s.reliability}
+                      total={s.reliability_sessions}
+                    />
+                  </span>
+                  <span className="explore-card-price">
+                    {s.duration_minutes} minutes ·{" "}
+                    {s.is_community
+                      ? "Free community session"
+                      : `Swap or use ${s.duration_minutes} points`}
+                  </span>
+                </button>
+                <Link
+                  className="explore-report-link"
+                  to={`/community?type=listing&id=${s.listing_id}`}
+                  aria-label={`Report listing: ${s.title}`}
+                >
+                  Report listing
+                </Link>
               </article>
             ))}
           </div>

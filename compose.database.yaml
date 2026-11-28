@@ -24,7 +24,7 @@ services:
 
 secrets:
   skilltrade_db_pass:
-    file: ./secrets/db_password.txt
+    file: ./secrets/skilltrade_db_pass.txt
 
 volumes:
   skilltrade-pg18-data:

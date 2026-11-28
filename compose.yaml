@@ -1,12 +1,12 @@
 services:
   dev:
     profiles:
-    - development
+      - development
     build:
       context: .
       dockerfile: docker/Dockerfile.dev
     ports:
-    - 5173:5173
+      - 5173:5173
     environment:
       NODE_ENV: development
     depends_on:
@@ -16,16 +16,16 @@ services:
         condition: service_healthy
     develop:
       watch:
-      - action: sync
-        path: ./webui/src
-        target: /app/src
-      - action: sync
-        path: ./webui/public
-        target: /app/public
-      - action: rebuild
-        path: ./webui/package.json
-      - action: rebuild
-        path: ./webui/package-lock.json
+        - action: sync
+          path: ./webui/src
+          target: /app/src
+        - action: sync
+          path: ./webui/public
+          target: /app/public
+        - action: rebuild
+          path: ./webui/package.json
+        - action: rebuild
+          path: ./webui/package-lock.json
   api:
     extends:
       file: compose.api.yaml
@@ -47,8 +47,7 @@ services:
 
 secrets:
   skilltrade_db_pass:
-    file: ./secrets/db_password.txt
+    file: ./secrets/skilltrade_db_pass.txt
 
 volumes:
   skilltrade-pg18-data:
-
