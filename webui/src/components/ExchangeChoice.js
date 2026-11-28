@@ -110,7 +110,7 @@ export default function ExchangeChoice({
           </p>
         )}
       <p>
-        Teaching earns 15 points per hour. Learning-only sessions cost 60 points
+        Teaching earns 15 points per hour. Learning-only sessions cost 30 points
         per hour.
       </p>
       {kind === "swap" && (

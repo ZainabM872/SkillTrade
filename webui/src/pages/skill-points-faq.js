@@ -30,8 +30,8 @@ const questions = [
   {
     question: "How many points does a session cost?",
     paragraphs: [
-      "Skill swaps cost no points: each person teaches an equal-length lesson. Learning-only bookings cost 60 points per hour: 30 minutes costs 30 points, and 90 minutes costs 90.",
-      "Four hours of completed teaching earns 60 points—enough for one hour of learning without a return lesson. Existing bookings keep their original payment terms.",
+      "Skill swaps cost no points: each person teaches an equal-length lesson. Learning-only bookings cost 30 points per hour: 30 minutes costs 15 points, and 90 minutes costs 45.",
+      "Two hours of completed teaching earns 30 points—enough for one hour of learning without a return lesson. Existing bookings keep their original payment terms.",
     ],
   },
   {
@@ -112,7 +112,7 @@ export default function SkillPointsFaq() {
               <li><span aria-hidden="true">02</span><div><b>Earn skill points</b><p>Complete the session flow.</p></div></li>
               <li><span aria-hidden="true">03</span><div><b>Learn something new</b><p>Use points toward another skill.</p></div></li>
             </ol></section>
-            <section className="example-card"><span className="eyebrow">READING A SESSION COST</span><h2>Acoustic Guitar</h2><p>Learning-only booking · Not your balance</p><div className="example-cost"><strong>60 <span>points</span></strong><span>60-minute session</span></div><p className="example-note">The teacher earns 15 points. Or propose an equal-length skill swap and spend no points.</p></section>
+            <section className="example-card"><span className="eyebrow">READING A SESSION COST</span><h2>Acoustic Guitar</h2><p>Learning-only booking · Not your balance</p><div className="example-cost"><strong>30 <span>points</span></strong><span>60-minute session</span></div><p className="example-note">The teacher earns 15 points. Or propose an equal-length skill swap and spend no points.</p></section>
             <section className="quick-guide"><h2>Before you book</h2><ul><li>Check the point cost.</li><li>Review the duration and format.</li><li>Choose a location you can attend.</li></ul><Link className="secondary quick-link" to="/meeting-location">Preview choosing a location</Link></section>
           </aside>
         </div>

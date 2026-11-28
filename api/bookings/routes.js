@@ -216,7 +216,10 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           if(!['legacy','points','swap','community'].includes(kind) || (!oldSession && kind==='legacy'))fail(400,'Choose Skill swap or Use points.');
           if(!oldSession && (kind==='community')!==listing.is_community)fail(400,'Free community bookings require a community listing; standard listings require a swap or points.');
           if(!oldSession)await checkReturnLesson(client,user.userId);
-          const needed=kind==='points'?learningCost(listing.duration_minutes):kind==='legacy'?pointCost(listing.duration_minutes):0;
+          let needed=0;
+          // Rescheduling keeps the agreed price, even if the current hourly rate changed.
+          if(kind==='points') needed=oldSession ? Number(exchange.redemption_cost) : learningCost(listing.duration_minutes);
+          else if(kind==='legacy') needed=pointCost(listing.duration_minutes);
           const reservedHere=exchange?.kind==='points'?Number(exchange.redemption_cost):0;
           if(await availablePoints(client,String(learnerId))+reservedHere<needed)fail(409,'The learner does not have enough available points for this request.');
           let returnPlan;

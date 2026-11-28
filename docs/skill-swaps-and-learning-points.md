@@ -4,8 +4,8 @@
 
 Teachers choose the duration (30–240 minutes in half-hour increments) and availability.
 The teaching reward stays fixed at 15 points per hour; teachers cannot set arbitrary
-prices. A learning-only session costs 60 points per hour. Thirty minutes therefore
-rewards 7.5 points and costs 30 points. Four hours taught earns one hour of learning.
+prices. A learning-only session costs 30 points per hour. Thirty minutes therefore
+rewards 7.5 points and costs 15 points. Two hours taught earns one hour of learning.
 
 A swap pairs two equal-length lessons between the same people, with roles reversed.
 The requester selects their own published skill, an available return time, format and
@@ -19,7 +19,7 @@ request is saved (before acceptance), so the same balance cannot be promised twi
 The points page and navigation show the available balance excluding reservations.
 After both completion confirmations, the learner spends the reserved cost and the
 teacher receives the smaller teaching reward. These are separate ledger entries:
-for one hour, 60 points are spent and 15 awarded; the remaining 45 leave circulation.
+for one hour, 30 points are spent and 15 awarded; the remaining 15 leave circulation.
 
 Existing bookings without a `session_exchanges` row retain their original agreed
 prices and learner-to-teacher transfers. Existing balances and grants are preserved.
@@ -86,9 +86,15 @@ no-show moderation and the ledger balance audit. It also applies the migration t
 Existing booking, historical payment and attendance integration suites continue to pass.
 Frontend tests cover exchange choices and incomplete return-lesson forms.
 
-Validation: 91 frontend tests passed, the production build passed, and the exchange,
-booking, historical points and attendance PostgreSQL suites passed. The broad backend
-unit run retains one pre-existing failure in `auth/routes.test.js`: it expects points
-in the login response, while the current login response omits that field. Its login
-authentication and the authenticated exchange integration tests passed. Authentication
-code was not changed to address that unrelated expectation.
+Current rate-change verification covers 30/60/90-minute prices, saved 60-point bookings
+through migration, rescheduling and completion, duplicate settlement, concurrent reservations,
+community sessions, cancellation, no-show review, and unchanged 15-point teaching rewards.
+The outdated login-response assertion now checks identity at login and balance on `/api/auth/me`.
+
+## Updated learning rate
+
+Apply `api/exchanges/learning-rate.sql` after the community migration on existing databases.
+It changes validation for new bookings only. Fresh installations include it in `database/schema.sql`.
+Existing bookings retain their saved redemption cost, including when rescheduled.
+New 30-, 60-, and 90-minute points lessons cost 15, 30, and 45 points respectively.
+Teaching rewards remain 7.5, 15, and 22.5 points for those durations.

@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import ExchangeChoice from "./ExchangeChoice";
 const options = {
   listing: { duration_minutes: 60 },
-  learningCost: 60,
+  learningCost: 30,
   availablePoints: 0,
   swapOffers: [
     { listing_id: "8", title: "Guitar", duration_minutes: 60 },
@@ -28,7 +28,7 @@ test("explains the fixed learning cost and offers a swap when credits are insuff
   expect(screen.getByRole("status")).toHaveTextContent("need more points");
   expect(screen.getByLabelText(/Use points/)).toBeChecked();
   expect(
-    screen.getByText(/Teaching earns 15 points per hour/),
+    screen.getByText(/Teaching earns 15 points per hour. Learning-only sessions cost 30 points/),
   ).toBeInTheDocument();
 });
 test("only a complete return lesson with the matching duration can be submitted", async () => {

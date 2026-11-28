@@ -84,10 +84,10 @@ export default function Explore() {
     )
       return false;
 
-    // Learning-only bookings cost one point per minute; swaps spend no points.
+    // Learning-only bookings cost half a point per minute; swaps spend no points.
     if (
       isSet(filters.points, "Any cost") &&
-      (s.is_community ? 0 : Number(s.duration_minutes)) > parseFloat(filters.points)
+      (s.is_community ? 0 : Number(s.duration_minutes) / 2) > parseFloat(filters.points)
     )
       return false;
 

@@ -31,6 +31,8 @@ test(
       await pool.query(
         fs.readFileSync(path.join(__dirname, "community-sessions.sql"), "utf8"),
       );
+    for (let i = 0; i < 2; i++)
+      await pool.query(fs.readFileSync(path.join(__dirname, "learning-rate.sql"), "utf8"));
     assert.deepEqual(
       (
         await pool.query(
@@ -355,7 +357,7 @@ test(
     );
     // Standard points bookings and swaps still work with the community migration installed.
     await pool.query(
-      "INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES($1,60,'grant','standard-regression-fixture')",
+      "INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES($1,30,'grant','standard-regression-fixture')",
       [learner],
     );
     const paid = (
