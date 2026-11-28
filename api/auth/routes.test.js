@@ -61,8 +61,8 @@ test('real Argon2 login creates a hashed server session, identifies user, and lo
   const { request, sessions } = await setup(t);
   const login = await request('/api/auth/login', { body: { email: ' SAM@example.com ', password } });
   assert.equal(login.status, 200);
-  assert.equal(login.data.user.userId, '2');
-  assert.equal(login.data.user.points, 42);
+  // Login returns identity. The authenticated account lookup returns balance data.
+  assert.deepEqual(login.data.user, {userId:'2',name:'Sam',email:'sam@example.com',role:'student'});
   assert.equal(login.data.user.password_hash, undefined);
   assert.match(login.cookie, /HttpOnly; SameSite=Strict; Path=\/api; Max-Age=28800; Secure/);
   const cookie = login.cookie.split(';')[0];
