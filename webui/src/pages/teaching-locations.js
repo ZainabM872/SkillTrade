@@ -11,56 +11,38 @@ function readLocations() {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 
     if (Array.isArray(value)) {
-      const valid = value
+      return value
         .filter((item) => item && typeof item.name === "string")
         .slice(0, 30)
         .map((item) => ({
-          name: item.name,
+          name: item.name.trim(),
           note: typeof item.note === "string" ? item.note : ""
-        }));
-
-      if (valid.length) return valid;
+        }))
+        .filter((item) => item.name);
     }
   } catch {
-    // A fresh form remains usable when browser storage is unavailable.
+    return [];
   }
-
-  return [emptyLocation()];
+  return [];
 }
 
-function LocationFields({
+function LocationForm({
   location,
-  number,
-  removable,
   onChange,
-  onRemove,
   error,
-  onBlur,
-  inputRef
+  inputRef,
+  onAdd,
+  onCancel
 }) {
   const id = useId();
 
   return (
     <fieldset className="tl-location-card">
-      <legend className="tl-sr-only">Teaching location {number}</legend>
+      <legend className="tl-sr-only">New teaching location</legend>
 
       <div className="tl-card-heading">
-        <span className="tl-number" aria-hidden="true">
-          {String(number).padStart(2, "0")}
-        </span>
-
-        <h3>Location {number}</h3>
-
-        {removable && (
-          <button
-            className="tl-remove"
-            type="button"
-            onClick={onRemove}
-            aria-label={`Remove location ${number}`}
-          >
-            Remove
-          </button>
-        )}
+        <span className="tl-number" aria-hidden="true">+</span>
+        <h3>Add a location</h3>
       </div>
 
       <label htmlFor={`${id}-name`}>Location name</label>
@@ -71,15 +53,20 @@ function LocationFields({
         value={location.name}
         maxLength={100}
         onChange={(event) => onChange("name", event.target.value)}
-        onBlur={onBlur}
-        placeholder="e.g. Mac Hall, food court"
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onAdd();
+          }
+        }}
         autoComplete="off"
+        placeholder="e.g. Mac Hall, food court"
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
       />
 
       {error && (
-        <p className="tl-error" id={`${id}-error`}>
+        <p className="tl-error" id={`${id}-error`} role="alert">
           {error}
         </p>
       )}
@@ -94,13 +81,18 @@ function LocationFields({
         maxLength={400}
         rows={3}
         onChange={(event) => onChange("note", event.target.value)}
-        placeholder="Where exactly should the learner meet you?"
+        placeholder="e.g. Meet by the main entrance, beside the west doors"
         aria-describedby={`${id}-hint`}
       />
 
       <p className="tl-field-hint" id={`${id}-hint`}>
-        A specific spot makes the first hello easier.
+        Add directions that will help learners find this spot.
       </p>
+
+      <div className="tl-card-actions">
+        <button className="tl-secondary" type="button" onClick={onCancel}>Cancel</button>
+        <button className="tl-primary" type="button" onClick={onAdd}>Add location</button>
+      </div>
     </fieldset>
   );
 }
@@ -126,31 +118,21 @@ export default function TeachingLocations() {
       ? meetingLocations
       : readLocations();
 
-  const [saved, setSaved] = useState(initialLocations);
-
   const nextId = useRef(initialLocations.length);
-
   const [locations, setLocations] = useState(() =>
     initialLocations.map((item, id) => ({
       name: item.name ?? "",
-      note: item.note ?? "",
+      note: item.note ?? item.details ?? "",
       id
     }))
   );
-
-  const [errors, setErrors] = useState({});
+  const [draft, setDraft] = useState(emptyLocation);
+  const [isAdding, setIsAdding] = useState(false);
+  const [addError, setAddError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("Changes are saved only in this browser.");
-
-  const inputRefs = useRef({});
-  const lastAdded = useRef(null);
-
-  const values = locations.map(({ name, note }) => ({ name, note }));
-  const dirty = JSON.stringify(values) !== JSON.stringify(saved);
-
-  const preview = locations.filter((item) => item.name.trim());
-
-  const errorMessage = "Enter a location name so learners know where to meet.";
+  const [message, setMessage] = useState("Add the places where you’re happy to teach.");
+  const nameInput = useRef(null);
+  const preview = locations;
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -161,109 +143,46 @@ export default function TeachingLocations() {
     };
   }, []);
 
-  function edit(id, field, value) {
-    setLocations((items) =>
-      items.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      )
-    );
-
-    if (field === "name") {
-      setErrors((old) => ({
-        ...old,
-        [id]: value.trim() ? "" : old[id]
-      }));
-    }
-
-    setMessage("Unsaved changes.");
-  }
-
   function addLocation() {
-    const id = nextId.current++;
-    lastAdded.current = id;
+    const name = draft.name.trim();
+    if (!name) {
+      setAddError("Enter a location name so learners know where to meet.");
+      nameInput.current?.focus();
+      return;
+    }
 
     setLocations((items) => [
       ...items,
-      { ...emptyLocation(), id }
+      { name, note: draft.note.trim(), id: nextId.current++ }
     ]);
-
-    setMessage("New location added. Enter a name, then save.");
+    setDraft(emptyLocation());
+    setAddError("");
+    setIsAdding(false);
+    setMessage("Location added. Add another or continue.");
   }
 
   function removeLocation(id) {
-    const remaining = locations.filter((item) => item.id !== id);
-
-    setLocations(remaining);
-
-    setMessage("Location removed. Save to apply your changes.");
-
-    if (remaining.length > 0) {
-      inputRefs.current[remaining[0].id]?.focus();
-    }
+    setLocations((items) => items.filter((item) => item.id !== id));
+    setMessage("Location removed.");
   }
 
-  function discard() {
-    setLocations(
-      saved.map((item) => ({
-        ...item,
-        id: nextId.current++
-      }))
-    );
-
-    setErrors({});
-    setMessage("Changes discarded.");
-  }
-
-  function save(event) {
+  function continueToReview(event) {
     event.preventDefault();
-
     if (saving) return;
 
-    // Validate that every location has a name
-    const invalid = locations.filter(
-      (item) => !item.name.trim()
-    );
-
-    if (invalid.length) {
-      setErrors(
-        Object.fromEntries(
-          invalid.map((item) => [
-            item.id,
-            errorMessage
-          ])
-        )
-      );
-
-      setMessage("Please fix the highlighted location names.");
-
-      inputRefs.current[invalid[0].id]?.focus();
+    if (!locations.length) {
+      setMessage("Add at least one location before continuing.");
       return;
     }
 
     setSaving(true);
-
     const clean = locations.map((item) => ({
       name: item.name.trim(),
       note: item.note.trim()
     }));
 
     try {
-      // Save locations locally
       localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
-
-      // Update the saved version
-      setSaved(clean);
-
-      setLocations((items) =>
-        items.map((item, index) => ({
-          ...item,
-          ...clean[index]
-        }))
-      );
-
-      setErrors({});
-
-      // Return to Review Listing with all information
       navigate("/teach/review-listing", {
         state: {
           skill,
@@ -275,11 +194,17 @@ export default function TeachingLocations() {
 
     } catch (error) {
       console.error("Could not save locations:", error);
-
       setMessage("Could not save locations. Please try again.");
     } finally {
       setSaving(false);
     }
+  }
+
+  function openLocationForm() {
+    setDraft(emptyLocation());
+    setAddError("");
+    setIsAdding(true);
+    requestAnimationFrame(() => nameInput.current?.focus());
   }
 
   return (
@@ -298,7 +223,7 @@ export default function TeachingLocations() {
         </div>
 
         <div className="tl-layout">
-          <form noValidate onSubmit={save} aria-label="Teaching locations">
+          <form noValidate onSubmit={continueToReview} aria-label="Teaching locations">
             <div className="tl-section-heading">
               <h2>Meeting locations</h2>
               <span>
@@ -310,45 +235,56 @@ export default function TeachingLocations() {
               <legend className="tl-sr-only">Your meeting locations</legend>
 
               {locations.map((location, index) => (
-                <LocationFields
-                  key={location.id}
-                  location={location}
-                  number={index + 1}
-                  removable={locations.length > 1}
-                  error={errors[location.id]}
-                  onChange={(field, value) =>
-                    edit(location.id, field, value)
-                  }
-                  onRemove={() => removeLocation(location.id)}
-                  onBlur={() => {
-                    if (!location.name.trim()) {
-                      setErrors((old) => ({
-                        ...old,
-                        [location.id]: errorMessage
-                      }));
-                    }
-                  }}
-                  inputRef={(element) => {
-                    inputRefs.current[location.id] = element;
-
-                    if (element && lastAdded.current === location.id) {
-                      lastAdded.current = null;
-                      element.focus();
-                    }
-                  }}
-                />
+                <article className="tl-location-card tl-saved-location" key={location.id}>
+                  <div className="tl-card-heading">
+                    <span className="tl-number" aria-hidden="true">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <h3>{location.name}</h3>
+                    <button
+                      className="tl-remove"
+                      type="button"
+                      onClick={() => removeLocation(location.id)}
+                      aria-label={`Remove location ${index + 1}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <p>{location.note || "No meeting instructions added."}</p>
+                </article>
               ))}
 
-              <button
-                className="tl-add"
-                type="button"
-                onClick={addLocation}
-              >
-                ＋ Add another location
-              </button>
+              {isAdding ? (
+                <LocationForm
+                  location={draft}
+                  onChange={(field, value) => {
+                    setDraft((current) => ({ ...current, [field]: value }));
+                    if (field === "name" && value.trim()) setAddError("");
+                  }}
+                  error={addError}
+                  inputRef={nameInput}
+                  onAdd={addLocation}
+                  onCancel={() => {
+                    setIsAdding(false);
+                    setAddError("");
+                  }}
+                />
+              ) : (
+                <button
+                  className="tl-add"
+                  type="button"
+                  onClick={openLocationForm}
+                  disabled={locations.length >= 30}
+                >
+                  <span className="tl-add-mark" aria-hidden="true">+</span>
+                  Add a location
+                </button>
+              )}
             </fieldset>
             <aside className="tl-note"><h2>A clear meeting point helps</h2><p>Choose a public place and include a floor, entrance, or landmark so learners can find you.</p></aside>
-            <div className="tl-save-actions"><button className="tl-secondary" type="button" disabled={!dirty || saving} onClick={discard}>Discard changes</button><button className="tl-primary" type="submit" disabled={!dirty || saving} aria-busy={saving}>{saving ? "Saving…" : "Save locations"}</button></div>
+            <button className="tl-primary tl-continue" type="submit" disabled={!locations.length || isAdding || saving} aria-busy={saving}>
+              {saving ? "Saving…" : "Continue"}
+            </button>
             <p className="tl-status" role="status">{message}</p> 
           </form>
 
@@ -366,7 +302,7 @@ export default function TeachingLocations() {
 
             {!preview.length && (
               <p className="tl-empty">
-                Add a location name to see your learner preview.
+                Add a location to preview the learner’s options.
               </p>
             )}
 
@@ -390,7 +326,7 @@ export default function TeachingLocations() {
             <div className="tl-flow-note">
               <h3>What happens next</h3>
               <ol>
-                <li>You save your meeting locations.</li>
+                <li>You add the places where you’re happy to teach.</li>
                 <li>A learner picks a spot when booking.</li>
                 <li>You both see the meeting instructions.</li>
               </ol>
