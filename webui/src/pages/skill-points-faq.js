@@ -13,6 +13,13 @@ const questions = [
     ],
   },
   {
+    question: "Do new accounts receive any points?",
+    paragraphs: [
+      "New accounts receive 15 welcome points once at signup, enough for a 30-minute points lesson when one is available. A full hour costs 30 points. Logging in again does not award more points.",
+      "Teach to earn more, arrange a skill swap, or choose a free community session. Existing accounts keep their current balances.",
+    ],
+  },
+  {
     question: "Can I learn without points or a skill to swap?",
     paragraphs: [
       "Look for a free community session. The teacher volunteers their time: you need zero points and owe no return lesson.",

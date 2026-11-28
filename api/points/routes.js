@@ -35,7 +35,7 @@ function createPointRoutes({ pool, authenticate, isProtectedWrite }) {
         if (!result.rows.length) fail(403, 'An active account is required.');
         const history = await client.query(`SELECT p.transaction_id, p.session_id, p.amount, p.type, p.created_at,
           CASE WHEN p.to_user_id=$1 THEN 'earned' ELSE 'spent' END AS direction,
-          coalesce(l.title, CASE WHEN p.type='grant' THEN 'Account credit' ELSE 'Point adjustment' END) AS description
+          coalesce(l.title, CASE WHEN p.type='grant' AND p.idempotency_key LIKE 'welcome-%' THEN 'Welcome points' WHEN p.type='grant' THEN 'Account credit' ELSE 'Point adjustment' END) AS description
           FROM skilltrade.point_transactions p LEFT JOIN skilltrade.sessions s ON s.session_id=p.session_id
           LEFT JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
           WHERE p.from_user_id=$1 OR p.to_user_id=$1 ORDER BY p.transaction_id DESC LIMIT 100`, [user.userId]);

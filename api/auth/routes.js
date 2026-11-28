@@ -85,10 +85,10 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
     return true;
   }
 
-  async function createSessionForUser(req, res, userId) {
+  async function createSessionForUser(req, res, userId, database = pool) {
     const token = randomBytes(32).toString('hex');
     // Only a hash of the random cookie token is stored in PostgreSQL.
-    await pool.query(
+    await database.query(
       `INSERT INTO skilltrade.login_sessions (token_hash, user_id, expires_at)
        VALUES ($1, $2, now() + interval '8 hours')`,
       [hashToken(token), userId]
@@ -96,7 +96,7 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
     // Rotate an existing session after authentication.
     const oldToken = readToken(req);
     if (oldToken) {
-      await pool.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(oldToken)]);
+      await database.query('DELETE FROM skilltrade.login_sessions WHERE token_hash = $1', [hashToken(oldToken)]);
     }
     res.setHeader('Set-Cookie', cookie(token));
     return token;
@@ -172,6 +172,7 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
         }
 
         activeChecks += 1;
+        let signupClient;
         try {
           const existing = await pool.query(
             'SELECT user_id FROM skilltrade.users WHERE lower(email) = $1',
@@ -183,14 +184,23 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
           }
 
           const passwordHash = await argon2.hash(password);
-          const inserted = await pool.query(
+          signupClient = await pool.connect();
+          await signupClient.query('BEGIN');
+          const inserted = await signupClient.query(
             `INSERT INTO skilltrade.users (name, email, password_hash, role, account_status)
              VALUES ($1, $2, $3, 'student', 'active')
              RETURNING user_id, name, email, role`,
             [name, email, passwordHash]
           );
           const createdUser = inserted.rows[0];
-          await createSessionForUser(req, res, createdUser.user_id);
+          // Create the account, welcome credit and login together, or save none of them.
+          await signupClient.query(
+            `INSERT INTO skilltrade.point_transactions (to_user_id, amount, type, idempotency_key)
+             VALUES ($1, 15, 'grant', $2)`,
+            [createdUser.user_id, `welcome-${createdUser.user_id}`]
+          );
+          await createSessionForUser(req, res, createdUser.user_id, signupClient);
+          await signupClient.query('COMMIT');
 
           send(res, 201, {
             user: {
@@ -202,12 +212,15 @@ function createAuthRoutes({ pool, secureCookies = process.env.AUTH_COOKIE_SECURE
           });
           return true;
         } catch (err) {
+          if (signupClient) await signupClient.query('ROLLBACK').catch(() => {});
+          res.removeHeader('Set-Cookie');
           if (err && err.code === '23505') {
             send(res, 409, { error: 'An account with this email already exists.' });
             return true;
           }
           throw err;
         } finally {
+          if (signupClient) signupClient.release();
           activeChecks -= 1;
         }
       }

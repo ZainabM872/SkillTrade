@@ -23,7 +23,11 @@ for one hour, 30 points are spent and 15 awarded; the remaining 15 leave circula
 
 Existing bookings without a `session_exchanges` row retain their original agreed
 prices and learner-to-teacher transfers. Existing balances and grants are preserved.
-New accounts already start at zero; this change does not alter account creation.
+New signups receive a single 15-point welcome grant through the ledger, enough for a
+30-minute points lesson. Account creation, the grant, and initial login share one
+transaction. Signing in again or retrying the same email does not issue another grant.
+Existing accounts keep their balances. This is per-account credit, not proof of one
+account per person.
 
 ## Cancellations and attendance
 
