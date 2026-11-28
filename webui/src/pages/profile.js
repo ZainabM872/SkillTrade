@@ -1,3 +1,4 @@
+import TeachingSkills from '../components/TeachingSkills';
 import ReliabilityBadge from '../components/ReliabilityBadge';
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -63,7 +64,8 @@ export default function Main() {
 
             <div className="points-summary">
               <p className="skill-points">{account ? Number(account.point_balance) : "—"}</p>
-              <p className="points-label">skill points</p>
+              <p className="points-label">available skill points</p>
+              {Number(account?.reserved_points)>0 && <p>{Number(account.reserved_points)} points reserved for bookings</p>}
             </div>
 
             <div className="profile-actions-list">
@@ -103,29 +105,7 @@ export default function Main() {
                 </Link>
               </div>
 
-              <article className="skill-listing">
-                <div className="skill-illustration">
-                  <div className="skill-artwork" aria-hidden="true">
-                    <div className="ellipse" />
-                    <div className="ellipse-1" />
-                    <div className="skate-icon" />
-                  </div>
-                  <span className="category-label">
-                    SPORTS &amp; MOVEMENT
-                  </span>
-                </div>
-
-                <div className="skill-details">
-                  <h3 className="skill-title">Skating basics</h3>
-                  <p className="skill-level">
-                    Intermediate <span>·</span> In person
-                  </p>
-                  <p className="skill-tags">
-                    Balance · Confidence · Fundamentals
-                  </p>
-                  <p className="points-rate">15 points / hour</p>
-                </div>
-              </article>
+              <TeachingSkills />
             </section>
 
             <section className="learning-section">

@@ -112,7 +112,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
 
   const icon = CATEGORY_ICONS[listing.category];
 
-  const points = listing.duration
+  const points = !listing.isCommunity && listing.duration
     ? getPoints(listing.duration)
     : 0;
 
@@ -143,6 +143,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
       format: listing.format,
       duration_minutes: Number(listing.duration),
       point_cost: Number(points),
+      is_community: listing.isCommunity === true,
       availability: listing.availability,
       meetingLocations: listing.meetingLocations
     };
@@ -225,7 +226,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
                 </p>
 
                 <p className={styles.previewPoints}>
-                  {points} points
+                  {listing.isCommunity ? 'Free community session' : `${points} teaching points`}
                 </p>
               </div>
             </article>
@@ -300,7 +301,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
                     ))}
 
                     <p className={`${styles.cardText} ${styles.cardSummary}`}>
-                      {listing.duration} minutes · {points} points
+                      {listing.duration} minutes · {listing.isCommunity ? 'Free community session' : `${points} teaching points`}
                     </p>
                   </>
                 ) : (
@@ -317,19 +318,19 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h2 className={styles.cardTitle}>
-                    Meeting locations
+                    {listing.format === 'online' ? 'Online meeting' : 'Meeting locations'}
                   </h2>
 
-                  <Link
+                  {listing.format !== 'online' && <Link
                     className={styles.editLink}
                     to={MEETING_ROUTE}
                     state={editState}
                   >
                     Edit
-                  </Link>
+                  </Link>}
                 </div>
 
-                {hasLocations ? (
+                {listing.format === 'online' ? <p className={styles.cardText}>Provide an HTTPS meeting link when you accept a booking.</p> : hasLocations ? (
                   listing.meetingLocations.map(({ name, details }, index) => (
                     <p className={styles.cardText} key={`${name}-${index}`}>
                       <strong>{name}</strong>
@@ -364,7 +365,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
               !listing.title ||
               !duration ||
               !hasAvailability ||
-              !hasLocations
+              (listing.format !== 'online' && !hasLocations)
             }
           >
             {isPublishing ? 'Publishing...' : 'Publish skill'}

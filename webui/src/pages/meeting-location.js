@@ -156,7 +156,7 @@ export default function MeetingLocation() {
             <section className="booking-card">
               <span className="eyebrow">YOUR SESSION</span>
               <div className="teacher-row"><span className="teacher-initials" aria-hidden="true">AM</span><div><h2>{skill}</h2><p>with {teacher}</p></div></div>
-              <dl><div><dt>Session format</dt><dd>In person</dd></div><div><dt>Duration</dt><dd>{booking?.duration_minutes || 60} minutes</dd></div><div><dt>Skill-point cost</dt><dd>{booking?.point_cost ?? 15} points</dd></div></dl>
+              <dl><div><dt>Session format</dt><dd>In person</dd></div><div><dt>Duration</dt><dd>{booking?.duration_minutes || 60} minutes</dd></div><div><dt>Teaching reward</dt><dd>{booking?.point_cost ?? 15} points</dd></div></dl>
               <div className="selected-location" aria-live="polite">
                 <span className="eyebrow">MEETING PLACE</span>
                 <h3>{selectedPlace ? selectedPlace.name : "Choose a location"}</h3>

@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
+import Teach from "./teach";
 import Booking from "./booking";
 import MeetingLocation from "./meeting-location";
 import LocationShared from "./location-shared";
@@ -29,6 +30,8 @@ beforeEach(() => {
 afterEach(() => { global.fetch = originalFetch; });
 function flow(entry) {
   return render(<MemoryRouter initialEntries={[entry]}><Routes>
+    <Route path="/teach" element={<Teach />} />
+    <Route path="/explore" element={<h1>Explore skills</h1>} />
     <Route path="/booking" element={<Booking />} />
     <Route path="/meeting-location" element={<MeetingLocation />} />
     <Route path="/location-shared" element={<LocationShared />} />
@@ -49,14 +52,14 @@ const listing = {
 };
 
 const savedSession = {session_id:'42',listing_id:'7',title:'Ceramics',teacher_name:'Casey Lee',learner_name:'Sam',teacher_id:'1',learner_id:'2',your_role:'learning',status:'confirmed',mode:'in_person',location_name:'Studio entrance',instructions:'Meet by the blue door.',start_time:'2030-12-01T20:00:00Z',end_time:'2030-12-01T21:30:00Z',point_cost:'22.5',category:'Art'};
-function realBooking({mode='online',error=false}={}) {
+function realBooking({mode='online',error=false,community=false,noSlots=false}={}) {
  global.fetch = jest.fn(async (url, options={}) => {
   let data;
-  if(url==='/api/listings') data=[{...listing,listing_id:7,point_cost:22.5,session_mode:mode}];
-  else if(url.includes('/booking-options')) data={listing:{...listing,session_mode:mode},timezone:'America/Edmonton',slots:[{start_time:'2030-12-01T20:00:00Z'}],locations:[{location_id:'9',location_name:'Studio entrance'}]};
+  if(url==='/api/listings') data=[{...listing,listing_id:7,point_cost:22.5,session_mode:mode,is_community:community}];
+  else if(url.includes('/booking-options')) data={listing:{...listing,session_mode:mode,is_community:community},availablePoints:0,learningCost:community?0:undefined,timezone:'America/Edmonton',slots:noSlots?[]:[{start_time:'2030-12-01T20:00:00Z'}],locations:[{location_id:'9',location_name:'Studio entrance'}]};
   else if(url==='/api/sessions' && options.method==='POST') return {ok:!error,json:async()=>error?{error:'This time is no longer available.'}:{session_id:'42'}};
   else if(url==='/api/sessions/42/attendance') data={session:{...savedSession,your_role:'learner',arrival_open:true,ended:false},own:null,partner:null};
-  else if(url==='/api/sessions/42') data={session:savedSession};
+  else if(url==='/api/sessions/42') data={session:{...savedSession,booking_kind:community?'community':'legacy'}};
   else data={};
   return {ok:true,json:async()=>data};
  });
@@ -131,4 +134,51 @@ test("returning from Teaching locations restores the teammate's existing availab
   expect(screen.getByRole("button", { name: "90 minutes" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Tue" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Remove 2:00 PM to 3:30 PM on Tue" })).toBeInTheDocument();
+});
+
+test('a teacher can choose a volunteer listing and carry that choice into availability',()=>{
+ flow('/teach');
+ fireEvent.change(screen.getByLabelText('Skill title'),{target:{value:'Free guitar introduction'}});
+ fireEvent.change(screen.getByLabelText('Category'),{target:{value:'music'}});
+ fireEvent.change(screen.getByLabelText('Description'),{target:{value:'A volunteer introduction.'}});
+ userEvent.click(screen.getByRole('checkbox',{name:'Offer a free community session'}));
+ userEvent.click(screen.getByRole('button',{name:'Online',exact:true}));
+ userEvent.click(screen.getByRole('button',{name:'Continue to availability'}));
+ expect(screen.getByText('Free community session · No points earned')).toBeInTheDocument();
+});
+test('publishing a volunteer draft sends the explicit community flag',async()=>{
+ global.fetch=jest.fn(async()=>({ok:true,json:async()=>({listing_id:'99'})}));
+ flow({pathname:'/teach/review-listing',state:{skill:{title:'Free guitar',category:'music',difficulty:'beginner',description:'Volunteer session.',format:'online',isCommunity:true},duration:60,availability:{Tue:[{start_time:'09:00',end_time:'10:00'}]},meetingLocations:[]}});
+ expect(screen.getAllByText('Free community session').length).toBeGreaterThan(0);
+ userEvent.click(screen.getByRole('button',{name:'Publish skill'}));
+ await screen.findByRole('heading',{name:'Explore skills'});
+ const sent=fetch.mock.calls.find(([url,options])=>url==='/api/listings' && options?.method==='POST');
+ expect(JSON.parse(sent[1].body)).toMatchObject({is_community:true,point_cost:0,duration_minutes:60});
+});
+test('a zero-point learner can request a community session without a swap or reservation',async()=>{
+ realBooking({community:true});flow('/booking?listing=7');
+ userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));
+ expect(screen.getByRole('heading',{name:'Free community session'})).toBeInTheDocument();
+ expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+ userEvent.click(screen.getByRole('button',{name:'Request session'}));
+ expect(screen.getByText(/No points are reserved or spent/)).toBeInTheDocument();
+ userEvent.click(screen.getByRole('button',{name:'Send request'}));
+ await screen.findByRole('button',{name:'I’ve arrived'});
+ const sent=fetch.mock.calls.find(([url,options])=>url==='/api/sessions' && options?.method==='POST');
+ expect(JSON.parse(sent[1].body)).toMatchObject({bookingKind:'community',listingId:'7'});
+});
+
+test('an online community draft goes from availability straight to review without physical locations',()=>{
+ flow({pathname:'/teach/availability',state:{skill:{title:'Volunteer guitar',category:'music',difficulty:'beginner',description:'A free lesson.',format:'online',isCommunity:true},duration:60,availability:{Tue:[{start_time:'09:00',end_time:'10:00'}]},meetingLocations:[]}});
+ userEvent.click(screen.getByRole('button',{name:'Continue to listing review'}));
+ expect(screen.getByRole('heading',{name:'Online meeting'})).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Publish skill'})).toBeEnabled();
+ expect(screen.queryByRole('textbox',{name:'Location name'})).not.toBeInTheDocument();
+});
+
+test('a disabled request button explains when a date has no availability',async()=>{
+ realBooking({community:true,noSlots:true});flow('/booking?listing=7');
+ await screen.findByText('Choose another date: there are no available times on this date.');
+ expect(screen.getByRole('button',{name:'Request session'})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Request session'})).toHaveAttribute('aria-describedby','booking-request-help');
 });

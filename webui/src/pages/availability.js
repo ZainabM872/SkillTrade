@@ -155,7 +155,7 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
     }
 
     // Keep all existing information when continuing to meeting locations
-    navigate(NEXT_ROUTE, {
+    navigate(skill?.format === 'online' ? '/teach/review-listing' : NEXT_ROUTE, {
       state: {
         skill,
         duration,
@@ -220,12 +220,11 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
 
               {showPointsHelp && (
                 <p className={styles.helpText} id="points-help">
-                  Learners spend skill points to book you. You earn {POINTS_PER_HOUR} points for
-                  every hour you teach, so shorter sessions earn fewer points.
+                  {skill?.isCommunity ? 'This is a free community session. Neither person earns or spends points.' : `Standard sessions earn ${POINTS_PER_HOUR} teaching points per hour. Learners either swap lessons or use points.`}
                 </p>
               )}
 
-              <p className={styles.points}>{getPoints(duration)} points</p>
+              <p className={styles.points}>{skill?.isCommunity ? 'Free community session · No points earned' : `${getPoints(duration)} teaching points`}</p>
 
               <h2 className={`${styles.cardTitle} ${styles.daysTitle}`} id="days-heading">
                 Available days
@@ -325,7 +324,7 @@ export default function Availability({ currentUser = MOCK_CURRENT_USER }) {
                 className={styles.continueButton}
                 onClick={handleContinue}
               >
-                Continue to meeting details
+                {skill?.format === 'online' ? 'Continue to listing review' : 'Continue to meeting details'}
               </button>
             </section>
 

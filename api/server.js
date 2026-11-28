@@ -11,7 +11,7 @@ const { createRatingRoutes } = require('./ratings/routes');
 const { createRatingSessionRoutes } = require('./ratings/sessions');
 const { createAuthRoutes, isProtectedWrite } = require('./auth/routes');
 
-const useSsl = process.env.PGSSLMODE === 'require';
+const useSsl = ['require','verify-full'].includes(process.env.PGSSLMODE);
 
 const pool = new Pool({
   host: process.env.PGHOST || 'db',
@@ -21,7 +21,7 @@ const pool = new Pool({
   password: process.env.PGPASSWORD_FILE
     ? fs.readFileSync(process.env.PGPASSWORD_FILE, 'utf8').trim()
     : process.env.PGPASSWORD,
-  ssl: useSsl ? { rejectUnauthorized: false } : false,
+  ssl: useSsl ? { rejectUnauthorized: process.env.PGSSLMODE === 'verify-full' } : false,
   connectionTimeoutMillis: 5000,
   statement_timeout: 5000,
   max: 5,
@@ -87,7 +87,7 @@ async function getListings(res) {
   try {
     const result = await pool.query(`
       SELECT l.listing_id, l.title, l.description, l.difficulty, l.session_mode,
-             l.duration_minutes, l.point_cost, u.name AS teacher_name,
+             l.duration_minutes, l.point_cost, l.is_community, u.name AS teacher_name,
              c.name AS category, ratings.average_rating,
              CASE WHEN coalesce(settings.show_reliability,true) THEN reliability.reliability END AS reliability,
              CASE WHEN coalesce(settings.show_reliability,true) THEN reliability.attended+reliability.no_shows END AS reliability_sessions,
@@ -155,6 +155,10 @@ async function createListing(req, res, authUser) {
         error: 'Please provide valid listing information.',
       });
     }
+    if (body.is_community !== undefined && typeof body.is_community !== 'boolean') {
+      return sendJson(res,400,{error:'Choose a valid community session option.'});
+    }
+    const isCommunity = body.is_community === true;
     const duration = Number(duration_minutes);
     const points = pointCost(duration);
 
@@ -205,8 +209,8 @@ async function createListing(req, res, authUser) {
       `INSERT INTO skilltrade.skill_listings
         (teacher_id, category_id, title, description,
          experience_level, difficulty, session_mode,
-         duration_minutes, point_cost, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active')
+         duration_minutes, point_cost, is_community, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active')
        RETURNING listing_id`,
       [
         teacherId,
@@ -218,6 +222,7 @@ async function createListing(req, res, authUser) {
         sessionMode,
         duration,
         points,
+        isCommunity,
       ]
     );
 
@@ -308,6 +313,12 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
 
   const url = new URL(req.url, 'http://localhost');
+
+  if (url.pathname === '/api/health' && req.method === 'GET') {
+    try { await pool.query('SELECT 1'); sendJson(res,200,{status:'ok'}); }
+    catch { sendJson(res,503,{status:'unavailable'}); }
+    return;
+  }
 
   if (await handleAuthRequest(req, res, url.pathname)) return;
   if (await handleRatingSessionRequest(req, res, url.pathname)) return;
