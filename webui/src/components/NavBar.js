@@ -24,13 +24,15 @@ export default function NavBar() {
   if (role === 'admin') links.push({to:'/administration',label:'Administration'});
 
   return <div className={styles.headerRow}>
-    <Link to="/homepage" className={styles.navItem} aria-label="SkillTrade home">
+    <Link to="/homepage" className={styles.brand} aria-label="SkillTrade home">
       <span className={styles.skillText}>skill</span><span className={styles.tradeText}>Trade</span>
     </Link>
-    {links.map(({to,label,end}) => <NavLink key={to} to={to} end={end}
-      className={({isActive}) => `${styles.navItem}${isActive ? ` ${styles.navActive}` : ''}`}>
-      <span className={styles.navLabel}>{label}</span>
-    </NavLink>)}
+    <nav className={styles.navLinks} aria-label="Primary navigation">
+      {links.map(({to,label,end}) => <NavLink key={to} to={to} end={end}
+        className={({isActive}) => `${styles.navItem}${isActive ? ` ${styles.navActive}` : ''}`}>
+        <span className={styles.navLabel}>{label}</span>
+      </NavLink>)}
+    </nav>
     <Link to="/skill-points" className={styles.pointsFaq} aria-label="Your skill points">
       <img className={styles.sparkleIcon} src={Sparkle} alt=""/>
       <span className={styles.pointsBalance}>{points ?? '—'} points</span>
