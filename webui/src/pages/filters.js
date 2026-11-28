@@ -30,7 +30,7 @@ const GROUPS = [
   {
     key: "points",
     label: "Learning-only cost (up to)",
-    options: ["Any cost", "Free community sessions", "30 points", "60 points", "90 points", "120 points", "240 points"],
+    options: ["Any cost", "Free community sessions", "15 points", "30 points", "45 points", "60 points", "90 points", "120 points"],
   },
   {
     key: "duration",

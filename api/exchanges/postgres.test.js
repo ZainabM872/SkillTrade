@@ -42,6 +42,17 @@ test(
       await pool.query(
         fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"),
       );
+    // Prepare an agreed 60-point booking BEFORE the rate change. The migration must preserve it.
+    const oldPaid = (await pool.query(`INSERT INTO skilltrade.sessions
+      (listing_id,teacher_id,learner_id,start_time,end_time,mode,meeting_link,point_cost,status)
+      VALUES(1,1,2,now()-interval '90 days',now()-interval '90 days'+interval '1 hour',
+      'online','https://example.invalid/old-price',15,'requested') RETURNING session_id`)).rows[0].session_id;
+    await pool.query("INSERT INTO skilltrade.session_exchanges(session_id,kind,requested_by,redemption_cost) VALUES($1,'points',2,60)",[oldPaid]);
+    await pool.query("UPDATE skilltrade.sessions SET status='confirmed' WHERE session_id=$1",[oldPaid]);
+    for (let i = 0; i < 2; i++)
+      await pool.query(fs.readFileSync(path.join(__dirname, "learning-rate.sql"), "utf8"));
+    assert.equal(Number((await pool.query('SELECT redemption_cost FROM skilltrade.session_exchanges WHERE session_id=$1',[oldPaid])).rows[0].redemption_cost),60);
+
     assert.deepEqual(
       (
         await pool.query(
@@ -50,6 +61,19 @@ test(
       ).rows,
       before,
     );
+    // New exchange rows cannot bypass the new rate by submitting the old price directly.
+    const invalid = await pool.connect();
+    try {
+      await invalid.query('BEGIN');
+      const forged=(await invalid.query(`INSERT INTO skilltrade.sessions
+        (listing_id,teacher_id,learner_id,start_time,end_time,mode,point_cost,status)
+        VALUES(1,1,2,now()-interval '91 days',now()-interval '91 days'+interval '1 hour','online',15,'requested') RETURNING session_id`)).rows[0].session_id;
+      await invalid.query("INSERT INTO skilltrade.session_exchanges(session_id,kind,requested_by,redemption_cost) VALUES($1,'points',2,60)",[forged]);
+      await assert.rejects(invalid.query('COMMIT'), /30 points per hour/);
+    } finally {
+      await invalid.query('ROLLBACK');
+      invalid.release();
+    }
     const password = "Exchange-Test-2026!";
     await pool.query("UPDATE skilltrade.users SET password_hash=$1", [
       await argon2.hash(password),
@@ -137,7 +161,7 @@ test(
       `/api/listings/${first.listing_id}/booking-options?date=${date}`,
     );
     assert.deepEqual(options.swapOffers,(await call('learner','/api/teaching-listings')).listings);
-    assert.equal(options.learningCost, 60);
+    assert.equal(options.learningCost, 30);
     assert.equal(options.availablePoints, 0);
     assert.ok(
       options.swapOffers.some((l) => l.listing_id === second.listing_id),
@@ -208,7 +232,8 @@ test(
     assert.equal(
       (
         await pool.query(
-          "SELECT count(*)::int n FROM skilltrade.session_exchanges",
+          "SELECT count(*)::int n FROM skilltrade.session_exchanges WHERE session_id<>$1",
+          [oldPaid],
         )
       ).rows[0].n,
       0,
@@ -323,7 +348,7 @@ test(
     );
     // Reserve credits without charging, prevent overbooking the same balance, and release on cancellation.
     await pool.query(
-      "INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES($1,45,'grant','exchange-test-credit')",
+      "INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES($1,15,'grant','exchange-test-credit')",
       [learner],
     );
     const paid = (
@@ -336,8 +361,8 @@ test(
       )
     ).session_id;
     let account = (await call("learner", "/api/points")).account;
-    assert.equal(Number(account.point_balance), 60);
-    assert.equal(Number(account.reserved_points), 60);
+    assert.equal(Number(account.point_balance), 30);
+    assert.equal(Number(account.reserved_points), 30);
     assert.equal(Number(account.available_points), 0);
     await call(
       "learner",
@@ -353,7 +378,7 @@ test(
     await call("teacher", `/api/sessions/${paid}/cancel`, "POST", {});
     assert.equal(
       Number((await call("learner", "/api/points")).account.available_points),
-      60,
+      30,
     );
     const paid2 = (
       await call(
@@ -389,7 +414,7 @@ test(
       )
     ).rows;
     assert.deepEqual(ledger, [
-      { type: "redemption", amount: "60.0" },
+      { type: "redemption", amount: "30.0" },
       { type: "reward", amount: "15.0" },
     ]);
     assert.equal(
@@ -435,7 +460,7 @@ test(
     );
     // A missed points booking holds its reservation during review and releases it without rewards afterward.
     await pool.query(
-      "INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES($1,60,'grant','exchange-no-show-credit')",
+      "INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES($1,30,'grant','exchange-no-show-credit')",
       [learner],
     );
     const missed = (
@@ -480,7 +505,7 @@ test(
     });
     assert.equal(
       Number((await call("learner", "/api/points")).account.available_points),
-      60,
+      30,
     );
     assert.equal(
       (
@@ -491,7 +516,7 @@ test(
       ).rows[0].n,
       0,
     );
-    // Concurrent requests cannot reserve the same sixty points twice.
+    // Concurrent requests cannot reserve the same thirty points twice.
     const requests = await Promise.all(
       [plan, { ...plan, startTime: options.slots[6].start_time }].map((body) =>
         fetch(`http://127.0.0.1:${server.address().port}/api/sessions`, {
@@ -520,14 +545,14 @@ test(
     const expired = (await call('learner','/api/sessions','POST',{...plan,bookingKind:'points'},201)).session_id;
     await pool.query("UPDATE skilltrade.sessions SET start_time=now()-interval '10 days',end_time=now()-interval '10 days'+interval '1 hour' WHERE session_id=$1",[expired]);
     await call('learner',`/api/sessions/${expired}/cancel`,'POST',{});
-    assert.equal(Number((await call('learner','/api/points')).account.available_points),60);
-    // A short learning-only lesson spends thirty points and earns a fractional teaching reward.
+    assert.equal(Number((await call('learner','/api/points')).account.available_points),30);
+    // A short learning-only lesson spends fifteen points and earns a fractional teaching reward.
     const shortOffer = await offer(teacher, "Short photography", 30);
     const shortOptions = await call(
       "learner",
       `/api/listings/${shortOffer.listing_id}/booking-options?date=${date}`,
     );
-    assert.equal(shortOptions.learningCost, 30);
+    assert.equal(shortOptions.learningCost, 15);
     const shortSession = (
       await call(
         "learner",
@@ -562,7 +587,7 @@ test(
     );
     assert.equal(
       Number((await call("learner", "/api/points")).account.available_points),
-      30,
+      15,
     );
     // Staff closing a missed swap also cancels its uncompleted return lesson.
     const missedSwap=(await call('learner','/api/sessions','POST',{...plan,bookingKind:'swap',returnLesson},201)).session_id;
@@ -575,6 +600,21 @@ test(
     await call('mod',`/api/moderation/reports/${swapReport.report_id}`,'PATCH',{action:'no_show',reason:'Reviewed this missed skill swap.'});
     assert.equal((await call('learner',`/api/sessions/${missedOther}`)).session.status,'cancelled');
     assert.equal((await pool.query('SELECT count(*)::int n FROM skilltrade.point_transactions WHERE session_id IN ($1,$2)',[missedSwap,missedOther])).rows[0].n,0);
+    // A pre-change points booking still spends its saved 60, not the new 30-point rate.
+    await call('oldTeacher','/api/auth/login','POST',{email:'alex@example.com',password});
+    await call('oldLearner','/api/auth/login','POST',{email:'sam@example.com',password});
+    await pool.query("INSERT INTO skilltrade.point_transactions(to_user_id,amount,type,idempotency_key) VALUES(2,60,'grant','old-booking-test-credit')");
+    await pool.query("UPDATE skilltrade.sessions SET start_time=now()+interval '14 days',end_time=now()+interval '14 days 1 hour' WHERE session_id=$1",[oldPaid]);
+    await pool.query('DELETE FROM skilltrade.listing_availability WHERE listing_id=1');
+    await pool.query("INSERT INTO skilltrade.listing_availability(listing_id,day_of_week,start_time,end_time) SELECT 1,n,'09:00','18:00' FROM generate_series(0,6)n");
+    const oldOptions=await call('oldLearner',`/api/listings/1/booking-options?date=${date}&reschedule=${oldPaid}`);
+    await call('oldLearner',`/api/sessions/${oldPaid}/reschedule`,'POST',{startTime:oldOptions.slots[0].start_time,mode:'online'});
+    assert.equal(Number((await call('oldLearner',`/api/sessions/${oldPaid}`)).session.redemption_cost),60);
+    await call('oldTeacher',`/api/sessions/${oldPaid}/accept`,'POST',{meetingLink:'https://example.invalid/old-price'});
+    await pool.query("UPDATE skilltrade.sessions SET start_time=now()-interval '90 days',end_time=now()-interval '90 days'+interval '1 hour' WHERE session_id=$1",[oldPaid]);
+    await confirm('oldTeacher',oldPaid);
+    await confirm('oldLearner',oldPaid);
+    assert.deepEqual((await pool.query('SELECT type,amount FROM skilltrade.point_transactions WHERE session_id=$1 ORDER BY type',[oldPaid])).rows,[{type:'redemption',amount:'60.0'},{type:'reward',amount:'15.0'}]);
     // Historical bookings still transfer their original cost, without new-model rewards or redemptions.
     const historical = (await pool.query(`INSERT INTO skilltrade.sessions(listing_id,teacher_id,learner_id,start_time,end_time,mode,meeting_link,point_cost,status)
       VALUES($1,$2,$3,now()-interval '20 days',now()-interval '20 days'+interval '1 hour','online','https://example.invalid/original',15,'confirmed') RETURNING session_id`,
@@ -585,7 +625,7 @@ test(
     await confirm('teacher',historical);
     assert.deepEqual((await pool.query('SELECT type,amount FROM skilltrade.point_transactions WHERE session_id=$1',[historical])).rows,[{type:'session',amount:'15.0'}]);
     assert.equal(Number((await call('teacher','/api/points')).account.point_balance),beforeHistorical+15);
-    assert.equal(Number((await call('learner','/api/points')).account.available_points),15);
+    assert.equal(Number((await call('learner','/api/points')).account.available_points),0);
     assert.equal(
       (
         await pool.query(

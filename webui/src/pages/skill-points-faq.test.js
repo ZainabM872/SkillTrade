@@ -25,7 +25,7 @@ test("shows the saved seven answers with the introductory answer open", () => {
 
 test("searches answer text case-insensitively and clear restores the initial view", () => {
   renderPage();
-  searchFor("  FOUR HOURS  ");
+  searchFor("  TWO HOURS  ");
   expect(screen.getByRole("status")).toHaveTextContent("1 matching answer");
   const answer = screen.getByText("How many points does a session cost?").closest("details");
   expect(answer).toHaveAttribute("open");

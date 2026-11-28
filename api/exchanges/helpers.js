@@ -1,8 +1,8 @@
 // New bookings use separate teaching rewards and learning-only costs.
 // Existing sessions without an exchange row keep their original payment terms.
 function learningCost(minutes) {
-  return minutes;
-} // 60 points per teaching hour received
+  return (minutes / 60) * 30;
+} // Learning costs 30 points per hour; teaching still earns 15.
 async function availablePoints(client, userId) {
   const result = await client.query(
     "SELECT point_balance-skilltrade.reserved_points(user_id) AS available FROM skilltrade.users WHERE user_id=$1",

@@ -36,7 +36,7 @@ test("learning cost filters use the new price, rather than the smaller teaching 
   await screen.findByText("Short photography");
   fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   fireEvent.click(
-    screen.getByRole("button", { name: "30 points", exact: true }),
+    screen.getByRole("button", { name: "15 points", exact: true }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Show matching skills" }));
   expect(screen.getByText("Short photography")).toBeInTheDocument();

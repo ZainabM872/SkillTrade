@@ -397,7 +397,7 @@ export default function Booking() {
         )}
       </div>
       <span className={styles.bookingNotice}>
-        Availability and bookings are saved to your account. Free community sessions need no points. Standard sessions offer a skill swap or learning-only booking at 60 points per hour.
+        Availability and bookings are saved to your account. Free community sessions need no points. Standard sessions offer a skill swap or learning-only booking at 30 points per hour.
       </span>
     </div>
   );
