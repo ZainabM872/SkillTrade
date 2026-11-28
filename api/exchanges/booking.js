@@ -36,6 +36,7 @@ async function prepareReturnLesson(
   const listing = await listingInfo(client, String(details.listingId));
   if (String(listing.teacher_id) !== userId)
     fail(403, "The return lesson must be one of your own published skills.");
+  if (listing.is_community) fail(400,"Free community sessions cannot be used as a return lesson.");
   if (listing.duration_minutes !== first.duration_minutes)
     fail(400, "Both swap lessons must have the same duration.");
   if (

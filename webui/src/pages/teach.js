@@ -22,6 +22,7 @@ const INITIAL_FORM = {
   difficulty: 'beginner',
   description: '',
   format: 'in-person',
+  isCommunity: false,
 };
 
 const DIFFICULTIES = [
@@ -235,6 +236,13 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                 })}
               </div>
 
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="community-session">
+                  <input id="community-session" type="checkbox" checked={form.isCommunity} onChange={event => setForm(previous => ({...previous,isCommunity:event.target.checked}))} />{' '}
+                  Offer a free community session
+                </label>
+                <p>Learners need no points and owe no return lesson. You volunteer your time; neither person earns or spends points.</p>
+              </div>
               <button type="submit" className={styles.submitButton}>
                 Continue to availability
               </button>
@@ -249,7 +257,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
 
               <p className={styles.highlight}>
                 <SparkleIcon />
-                <span>Earn {POINTS_PER_HOUR} points for every hour you teach.</span>
+                <span>{form.isCommunity ? 'Volunteer your time. This session earns no points.' : `Earn ${POINTS_PER_HOUR} points for every hour you teach.`}</span>
               </p>
 
               <a className={styles.textLink} href="/teaching-tips">

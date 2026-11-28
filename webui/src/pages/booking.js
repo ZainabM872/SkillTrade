@@ -184,15 +184,26 @@ export default function Booking() {
       .finally(() => { if (!cancelled) setSlotsLoading(false); });
     return () => { cancelled = true; };
   }, [listingId, selectedDate, rescheduleId]);
+  const requestKind = bookingOptions?.listing.is_community ? 'community' : bookingKind;
   const availableTimes = (bookingOptions?.slots || []).map(slot => ({
     value: slot.start_time, label: new Date(slot.start_time).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',timeZone:bookingOptions.timezone})
   }));
+  // Explain the next required step instead of leaving a disabled button unexplained.
+  let requestHelp = '';
+  if (loading || slotsLoading) requestHelp = 'Loading available session details…';
+  else if (!bookingOptions || listingError || cancelError) requestHelp = 'Check the booking details above before continuing.';
+  else if (!availableTimes.length) requestHelp = 'Choose another date: there are no available times on this date.';
+  else if (!selectedTime) requestHelp = 'Select an available time to continue.';
+  else if (mode === 'in_person' && !locationId) requestHelp = 'Choose an approved meeting place to continue.';
+  else if (!rescheduleId && requestKind === 'swap' && !returnLesson) requestHelp = 'Complete your return lesson details to propose this swap.';
+  else if (!rescheduleId && requestKind === 'points' && Number(bookingOptions.availablePoints)<Number(bookingOptions.learningCost)) requestHelp = 'You need more points for this booking. You can choose a skill swap instead.';
+
   async function saveBooking() {
     if (saving) return;
     setSaving(true); setCancelError('');
     try {
       const details = {startTime:selectedTime,mode,locationId:mode === 'in_person' ? locationId : null};
-      const result = await sessionApi(rescheduleId ? `/api/sessions/${rescheduleId}/reschedule` : '/api/sessions', 'POST', rescheduleId ? details : {...details,listingId,bookingKind,...(bookingKind === 'swap' ? {returnLesson} : {})});
+      const result = await sessionApi(rescheduleId ? `/api/sessions/${rescheduleId}/reschedule` : '/api/sessions', 'POST', rescheduleId ? details : {...details,listingId,bookingKind:requestKind,...(requestKind === 'swap' ? {returnLesson} : {})});
       navigate(`/sessions/${result.session_id}`);
     } catch(problem) { setCancelError(problem.message); }
     finally { setSaving(false); }
@@ -353,17 +364,20 @@ export default function Booking() {
             </div>
           </div>
 
-          {!rescheduleId && bookingOptions && <ExchangeChoice listingId={listingId} options={bookingOptions} kind={bookingKind} onKindChange={setBookingKind} onReturnChange={setReturnLesson} />}
-          <span className={styles.sessionDetails}>{listing && `${listing.duration_minutes} minutes · Teacher earns ${Number(listing.point_cost)} points`}</span>
+          {!rescheduleId && bookingOptions?.listing.is_community && <section className="exchange-choice"><h2>Free community session</h2><p>No points needed and no return lesson owed. Neither you nor the teacher earns or spends points.</p></section>}
+          {!rescheduleId && bookingOptions && !bookingOptions.listing.is_community && <ExchangeChoice listingId={listingId} options={bookingOptions} kind={bookingKind} onKindChange={setBookingKind} onReturnChange={setReturnLesson} />}
+          <span className={styles.sessionDetails}>{listing && (rescheduleId ? `${listing.duration_minutes} minutes · Your agreed exchange terms stay the same` : `${listing.duration_minutes} minutes · Teacher earns ${listing.is_community ? 0 : Number(listing.point_cost)} points`)}</span>
           <div className={styles.requestAction}>
             <button
               type="button"
               className={styles.requestButton}
-              disabled={(!rescheduleId && bookingKind === 'points' && bookingOptions && Number(bookingOptions.availablePoints)<Number(bookingOptions.learningCost)) || (!rescheduleId && bookingKind === 'swap' && !returnLesson) || !listing || loading || !!listingError || slotsLoading || !selectedTime || (mode === "in_person" && !locationId) || saving}
+              aria-describedby={requestHelp ? "booking-request-help" : undefined}
+              disabled={(!rescheduleId && requestKind === 'points' && bookingOptions && Number(bookingOptions.availablePoints)<Number(bookingOptions.learningCost)) || (!rescheduleId && requestKind === 'swap' && !returnLesson) || !listing || loading || !!listingError || slotsLoading || !selectedTime || (mode === "in_person" && !locationId) || saving}
               onClick={() => setOpenModal("request")}
             >
               Request session
             </button>
+            {requestHelp && <p id="booking-request-help" aria-live="polite">{requestHelp}</p>}
           </div>
 
           <Link className={styles.backLink} to="/explore">← Back to Explore</Link>
@@ -372,8 +386,8 @@ export default function Booking() {
 
         {openModal === "request" && (
           <Modal
-            title={bookingKind === 'swap' && !rescheduleId ? "Review your skill swap" : "Review your request"}
-            description={rescheduleId ? "Send the updated time for your partner to accept. Your agreed exchange terms stay the same." : bookingKind === 'swap' ? "Send both proposed lessons to your partner. You will each teach the same amount of time. Neither person spends points." : `Reserve ${bookingOptions?.learningCost} points for this learning-only session. They are spent only after both people confirm completion. Your teacher earns ${listing?.point_cost} points.`}
+            title={requestKind === 'swap' && !rescheduleId ? "Review your skill swap" : "Review your request"}
+            description={rescheduleId ? "Send the updated time for your partner to accept. Your agreed exchange terms stay the same." : requestKind === 'community' ? 'Book this free community session. No points are reserved or spent, and no return lesson is required.' : requestKind === 'swap' ? "Send both proposed lessons to your partner. You will each teach the same amount of time. Neither person spends points." : `Reserve ${bookingOptions?.learningCost} points for this learning-only session. They are spent only after both people confirm completion. Your teacher earns ${listing?.point_cost} points.`}
             actionLabel={saving ? "Saving…" : "Send request"}
             onAction={saveBooking}
             onClose={closeModal}
@@ -383,7 +397,7 @@ export default function Booking() {
         )}
       </div>
       <span className={styles.bookingNotice}>
-        Availability and bookings are saved to your account. Swap skills without spending points, or use 60 points per hour to learn without teaching in return.
+        Availability and bookings are saved to your account. Free community sessions need no points. Standard sessions offer a skill swap or learning-only booking at 60 points per hour.
       </span>
     </div>
   );

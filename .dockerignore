@@ -4,3 +4,9 @@
 .git
 **/.env
 **/.env.*
+
+# Never send local database credentials or backups in a build context.
+secrets
+.local-run
+**/*.dump
+**/*.pem

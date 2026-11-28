@@ -72,6 +72,7 @@ export default function Explore() {
       return false;
 
     // "In person" and "Online" also include listings offered both ways
+    if (filters.points === 'Free community sessions' && !s.is_community) return false;
     const type = filters.sessionType;
     if (type === "In person" && s.session_mode === "online") return false;
     if (type === "Online" && s.session_mode === "in_person") return false;
@@ -86,7 +87,7 @@ export default function Explore() {
     // Learning-only bookings cost one point per minute; swaps spend no points.
     if (
       isSet(filters.points, "Any cost") &&
-      Number(s.duration_minutes) > parseFloat(filters.points)
+      (s.is_community ? 0 : Number(s.duration_minutes)) > parseFloat(filters.points)
     )
       return false;
 
@@ -209,7 +210,7 @@ export default function Explore() {
                 <span className="explore-card-rating">{s.review_count ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)` : "No ratings yet"}</span>
                 <span className="explore-card-rating"><ReliabilityBadge value={s.reliability} total={s.reliability_sessions}/></span>
                 <span className="explore-card-price">
-                  {s.duration_minutes} minutes · Swap or use {s.duration_minutes} points
+                  {s.duration_minutes} minutes · {s.is_community ? 'Free community session' : `Swap or use ${s.duration_minutes} points`}
                 </span>
               </button>
               <Link className="explore-report-link" to={`/community?type=listing&id=${s.listing_id}`} aria-label={`Report listing: ${s.title}`}>Report listing</Link>
