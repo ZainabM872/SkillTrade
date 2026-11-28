@@ -140,12 +140,16 @@ test("teaching locations saves and carries the skill and availability into listi
     },
   });
   expect(screen.queryByRole("link", { name: /Continue to listing review/ })).not.toBeInTheDocument();
+  userEvent.click(screen.getByRole("button", { name: "Add a location" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Location name" }), { target: { value: "Art studio" } });
-  userEvent.click(screen.getByRole("button", { name: "Save locations" }));
+  userEvent.click(screen.getByRole("button", { name: "Add location" }));
+  userEvent.click(screen.getByRole("button", { name: "Continue" }));
   const potteryMatches = await screen.findAllByText("Pottery");
   expect(potteryMatches.length).toBeGreaterThanOrEqual(1);
   expect(screen.getByRole("heading", { name: "Pottery" })).toBeInTheDocument();
   expect(screen.getByText("Art studio")).toBeInTheDocument();
+  expect(screen.getByText("Alex Test · In person in Calgary")).toBeInTheDocument();
+  expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Publish skill" })).toBeInTheDocument();
   expect(localStorage.getItem("skilltrade.listingDraft.v1")).toBeNull();
 });

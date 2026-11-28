@@ -58,20 +58,18 @@ function formatTime(value) {
 }
 
 function describeFormat(format, city) {
+  const place = typeof city === 'string' && city.trim() ? city.trim() : 'Calgary';
   if (format === 'online') return 'Online';
-  if (format === 'both') return `In person in ${city} & online`;
-  if (format === 'in-person') return `In person in ${city}`;
+  if (format === 'both') return `In person in ${place} & online`;
+  if (format === 'in-person') return `In person in ${place}`;
   return 'Not specified';
 }
 
 export default function ReviewListing({ currentUser: providedCurrentUser }) {
   const signedInUser = useCurrentUser();
-  const currentUser = providedCurrentUser ?? {
-    ...MOCK_CURRENT_USER,
-    ...(signedInUser
-      ? { id: signedInUser.userId, name: signedInUser.name }
-      : { name: 'Your name' }),
-  };
+  const currentUser = providedCurrentUser ?? (signedInUser
+    ? { id: signedInUser.userId, name: signedInUser.name, city: signedInUser.city }
+    : MOCK_CURRENT_USER);
   const location = useLocation();
   const navigate = useNavigate();
 
