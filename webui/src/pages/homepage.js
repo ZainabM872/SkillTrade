@@ -171,7 +171,7 @@ export default function Main() {
                     : "No ratings yet"}
                 </span>
                 <span className="text-16">
-                  {s.duration_minutes} minutes · Swap or use {s.duration_minutes} points
+                  {s.duration_minutes} minutes · {s.is_community ? 'Free community session' : `Swap or use ${s.duration_minutes} points`}
                 </span>
               </button>
             ))}

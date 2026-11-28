@@ -234,8 +234,9 @@ function SessionContent({ session, onUpdated }) {
   };
   // A session that has already ended can't be rescheduled or cancelled.
   const isPast = new Date(endsAt) < new Date();
-  const canCancel = status === 'requested' || (status === 'confirmed' && !isPast);
-  const canChangePlans = session.bookingKind !== "swap" && ["confirmed", "requested"].includes(status) && !isPast;
+  const hasStarted = new Date(startsAt) <= new Date();
+  const canCancel = status === 'requested' || (status === 'confirmed' && !hasStarted);
+  const canChangePlans = session.bookingKind !== "swap" && ["confirmed", "requested"].includes(status) && !hasStarted;
 
   const closeModal = () => {
     if (isCancelling) return; // don't close while the cancellation is being sent
@@ -311,7 +312,7 @@ function SessionContent({ session, onUpdated }) {
             <p className={styles.meta}>
               {formatPersonLine(otherPerson)}
               <br />
-              {durationMinutes} minutes · {session.bookingKind === 'swap' ? 'Skill swap · No points spent' : session.bookingKind === 'points' ? `${Number(session.learningCost)} points to learn` : `${points} points (original booking terms)`}
+              {durationMinutes} minutes · {session.bookingKind === 'community' ? 'Free community session · No points earned or spent' : session.bookingKind === 'swap' ? 'Skill swap · No points spent' : session.bookingKind === 'points' ? `${Number(session.learningCost)} points to learn` : `${points} points (original booking terms)`}
             </p>
           </div>
 
@@ -332,7 +333,7 @@ function SessionContent({ session, onUpdated }) {
               }}>{accepting ? 'Accepting…' : session.bookingKind === 'swap' ? 'Accept both swap lessons' : 'Accept session request'}</button>
             </div>}
             {["confirmed","completed","disputed","cancelled"].includes(status) && <Link className={styles.secondaryButton} to={`/arrived?sessionId=${session.id}`}>Attendance details</Link>}
-            {isConfirmed && <Link className={styles.primaryButton} to={`/session-started?sessionId=${session.id}`}>Complete session &amp; points</Link>}
+            {isConfirmed && <Link className={styles.primaryButton} to={`/session-started?sessionId=${session.id}`}>{session.bookingKind === 'community' ? 'Complete community session' : 'Complete session & points'}</Link>}
             {session.meetingLink && <a className={styles.secondaryButton} href={session.meetingLink} target="_blank" rel="noreferrer">Join online session</a>}
             <button
               type="button"
@@ -357,8 +358,8 @@ function SessionContent({ session, onUpdated }) {
         <aside className={`${styles.card} ${styles.sideCard}`}>
           <h2 className={styles.sideTitle}>Keep your plans up to date</h2>
           <p className={styles.sideText}>
-            {status === "requested" && isPast ? "This request was never accepted. You can cancel it to release any reserved points." : isPast
-              ? "This session has already taken place, so it can no longer be rescheduled or cancelled."
+            {status === "requested" && hasStarted ? "This request was never accepted. You can cancel it to release any reserved points." : hasStarted
+              ? "This session has started, so it can no longer be rescheduled or cancelled. Use attendance reporting if there is a problem."
               : "Need to make a change? Let your learning partner know as early as possible."}
           </p>
 

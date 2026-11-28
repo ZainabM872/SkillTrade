@@ -13,10 +13,18 @@ const questions = [
     ],
   },
   {
+    question: "Can I learn without points or a skill to swap?",
+    paragraphs: [
+      "Look for a free community session. The teacher volunteers their time: you need zero points and owe no return lesson.",
+      "Neither person earns or spends points. Availability depends on teachers choosing to offer free sessions.",
+    ],
+    link: {to:"/explore",label:"Find free community sessions",state:{filters:{points:"Free community sessions"}}},
+  },
+  {
     question: "How do I earn points?",
     paragraphs: [
       "Create a skill listing and teach a session. After meeting, complete the attendance and session-completion steps shown in the app.",
-      "Teaching earns 15 points per hour, after both people confirm completion. A 30-minute lesson earns 7.5 points. Teachers choose duration and availability; the reward rate is fixed.",
+      "Standard teaching earns 15 points per hour, after both people confirm completion. Free community sessions earn no points. A 30-minute lesson earns 7.5 points. Teachers choose duration and availability; the reward rate is fixed.",
     ],
   },
   {
@@ -91,7 +99,7 @@ export default function SkillPointsFaq() {
                 // A new search opens matches; clearing returns to the first answer open.
                 <details key={`${item.question}-${query}`} open={Boolean(query) || item === questions[0]}>
                   <summary>{item.question}</summary>
-                  <div className="answer">{item.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}{item.link && <Link to={item.link.to}>{item.link.label}</Link>}</div>
+                  <div className="answer">{item.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}{item.link && <Link to={item.link.to} state={item.link.state}>{item.link.label}</Link>}</div>
                 </details>
               ))}
             </div>

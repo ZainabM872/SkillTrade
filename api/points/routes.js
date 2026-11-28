@@ -43,11 +43,12 @@ function createPointRoutes({ pool, authenticate, isProtectedWrite }) {
       } else if (pathname === '/api/point-sessions') {
         const sessions = await client.query(`SELECT s.session_id, s.status, s.start_time, s.end_time, s.point_cost,
           coalesce(exchange.kind,'legacy') AS booking_kind, exchange.partner_session_id, exchange.redemption_cost,
+          coalesce(exchange.kind='swap' AND linked.status NOT IN ('confirmed','completed'),false) AS completion_blocked,
           s.end_time <= now() AS can_confirm, l.title AS skill, partner.name AS partner,
           CASE WHEN s.teacher_id=$1 THEN 'teacher' ELSE 'learner' END AS your_role,
           EXISTS(SELECT 1 FROM skilltrade.attendance a WHERE a.session_id=s.session_id AND a.confirmed_by=$1 AND a.status='attended') AS your_confirmation,
-          EXISTS(SELECT 1 FROM skilltrade.point_transactions p WHERE p.session_id=s.session_id AND p.type IN ('session','reward')) AS settled
-          FROM skilltrade.sessions s LEFT JOIN skilltrade.session_exchanges exchange USING(session_id) JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
+          (coalesce(exchange.kind='community' AND s.status='completed',false) OR EXISTS(SELECT 1 FROM skilltrade.point_transactions p WHERE p.session_id=s.session_id AND p.type IN ('session','reward'))) AS settled
+          FROM skilltrade.sessions s LEFT JOIN skilltrade.session_exchanges exchange USING(session_id) LEFT JOIN skilltrade.sessions linked ON linked.session_id=exchange.partner_session_id JOIN skilltrade.skill_listings l ON l.listing_id=s.listing_id
           JOIN skilltrade.users partner ON partner.user_id=CASE WHEN s.teacher_id=$1 THEN s.learner_id ELSE s.teacher_id END
           WHERE (s.teacher_id=$1 OR s.learner_id=$1) AND s.status IN ('confirmed','completed','disputed')
           ORDER BY s.start_time DESC LIMIT 100`, [user.userId]);
@@ -73,8 +74,9 @@ function createPointRoutes({ pool, authenticate, isProtectedWrite }) {
         if (String(session.teacher_id) !== String(participants.teacher_id) || String(session.learner_id) !== String(participants.learner_id)) fail(409, 'Session details changed. Please refresh.');
         if (!['confirmed', 'completed'].includes(session.status)) fail(409, 'Only confirmed or completed sessions can be settled.');
         const payment = await client.query("SELECT transaction_id FROM skilltrade.point_transactions WHERE session_id=$1 AND type IN ('session','reward')", [id]);
-        if (payment.rows.length) {
-          data = { settled: true, message: 'This session was already settled. No additional points were transferred.' };
+        const savedExchange=(await client.query('SELECT kind FROM skilltrade.session_exchanges WHERE session_id=$1',[id])).rows[0];
+        if (payment.rows.length || (savedExchange?.kind==='community' && session.status==='completed')) {
+          data = { settled: true, message: savedExchange?.kind==='community' ? 'This free community session is already complete. No points were earned or spent.' : 'This session was already settled. No additional points were transferred.' };
         } else {
           const linked = (await client.query(`SELECT partner.status FROM skilltrade.session_exchanges e
             JOIN skilltrade.sessions partner ON partner.session_id=e.partner_session_id WHERE e.session_id=$1 AND e.kind='swap'`,[id])).rows[0];
@@ -101,7 +103,7 @@ function createPointRoutes({ pool, authenticate, isProtectedWrite }) {
             if (!await settleExchange(client, session)) await client.query(`INSERT INTO skilltrade.point_transactions
               (session_id,from_user_id,to_user_id,amount,type,idempotency_key) VALUES ($1,$2,$3,$4,'session',$5)`,
             [id, session.learner_id, session.teacher_id, session.point_cost, `session-${id}-settled`]);
-            data = { settled: true, message: exchange ? (exchange.kind === 'swap' ? 'Session completed. Teaching points awarded; no learning points charged. Check your linked return lesson.' : 'Session completed. Reserved learning points spent and teaching reward saved.') : 'Both confirmations are saved. Session completed and points transferred. You can now rate your session.' };
+            data = { settled: true, message: exchange ? (exchange.kind === 'community' ? 'Free community session completed. No points were earned or spent. You can now rate your session.' : exchange.kind === 'swap' ? 'Session completed. Teaching points awarded; no learning points charged. Check your linked return lesson.' : 'Session completed. Reserved learning points spent and teaching reward saved.') : 'Both confirmations are saved. Session completed and points transferred. You can now rate your session.' };
           }
         }
         await client.query('COMMIT'); transaction = false;

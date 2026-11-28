@@ -1,3 +1,4 @@
+const { teachingListings } = require('../exchanges/listings');
 const { prepareReturnLesson, acceptSwap } = require('../exchanges/booking');
 const { learningCost, availablePoints, checkReturnLesson } = require('../exchanges/helpers');
 const { pointCost } = require('../points/pricing');
@@ -66,13 +67,14 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
   return async function handleBookingRequest(req, res, url) {
     const pathname = url.pathname;
     const notificationList = pathname === '/api/notifications';
+    const ownListings = pathname === '/api/teaching-listings';
     const options = /^\/api\/listings\/([^/]+)\/booking-options$/.exec(pathname);
     const one = /^\/api\/sessions\/([^/]+)$/.exec(pathname);
     const action = /^\/api\/sessions\/([^/]+)\/(accept|cancel|reschedule)$/.exec(pathname);
-    if (!options && !one && !action && pathname !== '/api/sessions' && !notificationList) return false;
+    if (!ownListings && !options && !one && !action && pathname !== '/api/sessions' && !notificationList) return false;
     function send(status, data) { res.writeHead(status, {'Content-Type':'application/json','Cache-Control':'no-store'}); res.end(JSON.stringify(data)); }
-    if ((options || one || notificationList) ? req.method !== 'GET' : action ? req.method !== 'POST' : !['GET','POST'].includes(req.method)) {
-      res.setHeader('Allow', options || one || notificationList ? 'GET' : action ? 'POST' : 'GET, POST'); send(405,{error:'Unsupported booking method.'}); return true;
+    if ((ownListings || options || one || notificationList) ? req.method !== 'GET' : action ? req.method !== 'POST' : !['GET','POST'].includes(req.method)) {
+      res.setHeader('Allow', ownListings || options || one || notificationList ? 'GET' : action ? 'POST' : 'GET, POST'); send(405,{error:'Unsupported booking method.'}); return true;
     }
     let client; let transaction = false;
     try {
@@ -87,6 +89,8 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           FROM skilltrade.notifications WHERE user_id=$1 AND scheduled_at<=now()
           ORDER BY scheduled_at DESC,notification_id DESC LIMIT 100`,[user.userId]);
         data = { notifications: result.rows };
+      } else if (ownListings) {
+        data = {listings:await teachingListings(client,user.userId)};
       } else if (options) {
         const date = url.searchParams.get('date');
         if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) fail(400,'Choose a valid date.');
@@ -104,9 +108,9 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           learnerId = String((await listingInfo(client,swapWith)).teacher_id);
           if (learnerId===user.userId) fail(400,'Choose another teacher.');
         }
-        const swapOffers = await client.query("SELECT listing_id,title,duration_minutes,session_mode FROM skilltrade.skill_listings WHERE teacher_id=$1 AND status='active' ORDER BY title",[user.userId]);
+        const swapOffers = await teachingListings(client,user.userId);
         data = { listing, locations: locations.rows, slots: await slotsFor(client,listing,learnerId,date,excludeId), timezone:listing.timezone,
-          swapOffers:swapOffers.rows, learningCost:learningCost(listing.duration_minutes), availablePoints:await availablePoints(client,user.userId) };
+          swapOffers, learningCost:listing.is_community ? 0 : learningCost(listing.duration_minutes), availablePoints:await availablePoints(client,user.userId) };
       } else if (req.method === 'GET') {
         const result = await client.query(sessionQuery+(one?' AND s.session_id=$2':'')+' ORDER BY s.start_time DESC LIMIT 200',one?[user.userId,id]:[user.userId]);
         if (one && !result.rows.length) fail(404,'Session not found for this account.');
@@ -191,7 +195,7 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
               WHERE listing_id=$1 AND learner_id=$2 AND start_time=$3 AND status IN ('requested','confirmed','disputed')`,[listingId,user.userId,start])).rows[0];
             if(duplicate){
               const duplicateExchange=(await client.query('SELECT * FROM skilltrade.session_exchanges WHERE session_id=$1',[duplicate.session_id])).rows[0];
-              if(duplicateExchange?.kind!==(body.bookingKind || 'points'))fail(409,'A request already exists with different exchange terms.');
+              if(duplicateExchange?.kind!==(body.bookingKind || (listing.is_community ? 'community' : 'points')))fail(409,'A request already exists with different exchange terms.');
               if(duplicateExchange?.kind==='swap') {
                 const linked=(await client.query('SELECT * FROM skilltrade.sessions WHERE session_id=$1',[duplicateExchange.partner_session_id])).rows[0];
                 const r=body.returnLesson;
@@ -208,8 +212,9 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
           const slots=await slotsFor(client,listing,String(learnerId),date,oldSession?.session_id);
           if(!slots.some(slot=>new Date(slot.start_time).toISOString()===start))fail(409,'This time is no longer available. Choose another time.');
           const learner=participants.rows.find(p=>String(p.user_id)===String(learnerId));
-          const kind=oldSession ? (exchange?.kind || 'legacy') : (body.bookingKind || 'points');
-          if(!['legacy','points','swap'].includes(kind) || (!oldSession && kind==='legacy'))fail(400,'Choose Skill swap or Use points.');
+          const kind=oldSession ? (exchange?.kind || 'legacy') : (body.bookingKind || (listing.is_community ? 'community' : 'points'));
+          if(!['legacy','points','swap','community'].includes(kind) || (!oldSession && kind==='legacy'))fail(400,'Choose Skill swap or Use points.');
+          if(!oldSession && (kind==='community')!==listing.is_community)fail(400,'Free community bookings require a community listing; standard listings require a swap or points.');
           if(!oldSession)await checkReturnLesson(client,user.userId);
           const needed=kind==='points'?learningCost(listing.duration_minutes):kind==='legacy'?pointCost(listing.duration_minutes):0;
           const reservedHere=exchange?.kind==='points'?Number(exchange.redemption_cost):0;
@@ -224,7 +229,7 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
             VALUES($1,$2,$3,$4,$4::timestamptz+make_interval(mins=>$5),$6,$7,$8,$9,'requested') RETURNING session_id`,[listingId,listing.teacher_id,user.userId,start,listing.duration_minutes,body.mode,locationId,instructions,pointCost(listing.duration_minutes)]);
           if(!oldSession) {
             const savedId=saved.rows[0].session_id;
-            if(kind==='points')await client.query("INSERT INTO skilltrade.session_exchanges(session_id,kind,requested_by,redemption_cost) VALUES($1,'points',$2,$3)",[savedId,user.userId,needed]);
+            if(kind==='points' || kind==='community')await client.query("INSERT INTO skilltrade.session_exchanges(session_id,kind,requested_by,redemption_cost) VALUES($1,$2,$3,$4)",[savedId,kind,user.userId,needed]);
             else {
               const r=returnPlan;
               const second=(await client.query(`INSERT INTO skilltrade.sessions(listing_id,teacher_id,learner_id,start_time,end_time,mode,location_id,meeting_instructions,point_cost,status)
