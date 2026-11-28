@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
+let lastUser = null;
+
 export default function ProtectedRoute({ children }) {
   const location = useLocation();
-  const [status, setStatus] = useState("loading");
-  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState(lastUser ? "authed" : "loading");
+  const [user, setUser] = useState(lastUser);
 
   useEffect(() => {
+    console.log("ProtectedRoute:", location.pathname, status);
     let active = true;
 
     async function checkSession() {
@@ -21,17 +24,25 @@ export default function ProtectedRoute({ children }) {
 
         if (!active) return;
 
-        if (!res.ok) {
+        if (res.status === 401) {
+          lastUser = null;
+          setUser(null);
           setStatus("unauthed");
           return;
         }
 
+        if (!res.ok) {
+          setStatus(lastUser ? "authed" : "offline");
+          return;
+        }
+
         const data = await res.json();
-        setUser(data.user || null);
-        setStatus("authed");
+        lastUser = data.user || null;
+        setUser(lastUser);
+        setStatus(lastUser ? "authed" : "unauthed");
       } catch {
         if (active) {
-          setStatus("unauthed");
+          setStatus(lastUser ? "authed" : "offline");
         }
       }
     }
@@ -48,6 +59,14 @@ export default function ProtectedRoute({ children }) {
 
   if (status === "unauthed") {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  if (status === "offline") {
+    return (
+      <div className="auth-loading">
+        Can’t reach SkillTrade right now. Check your connection.
+      </div>
+    );
   }
 
   return React.cloneElement(children, { currentUser: user });
