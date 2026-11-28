@@ -8,10 +8,9 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
+  gap: clamp(12px, 1.5vw, 20px);
   min-height: 70px;
-  flex-wrap: wrap;
-  column-gap: 22px;
-  padding: 0 max(24px, calc((100% - 1180px) / 2));
+  padding: 0 max(16px, calc((100% - 1360px) / 2));
   background: #f7f8fc;
   border-bottom: 1px solid var(--nav-border);
   font-family:
@@ -22,29 +21,44 @@
     sans-serif;
 }
 
-/* Links: each one sits in a fixed-width slot, so they line up like the design */
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 70px;
+  text-decoration: none;
+  white-space: nowrap;
+}
 
 .skillText {
-  font-size: large;
+  font-size: 20px;
   color: #101828;
 }
 
 .tradeText {
   color: #6657e8;
-  font-weight: bold;
-  font-size: large;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.navLinks {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(16px, 1.8vw, 24px);
+  min-width: 0;
 }
 
 .navItem {
   display: flex;
-  align-items: center;
   flex: none;
-  min-width: 0;
+  align-items: center;
   min-height: 70px;
-  height: 100%;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 0 2px;
   color: var(--nav-muted);
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   transition: color 0.15s;
@@ -61,7 +75,8 @@
   color: var(--nav-accent);
 }
 
-.navItem:focus-visible {
+.navItem:focus-visible,
+.brand:focus-visible {
   outline: 2px solid var(--nav-accent);
   outline-offset: -6px;
   border-radius: 8px;
@@ -72,32 +87,31 @@
   font-weight: 600;
 }
 
-/* Underline under the current page's label */
 .navActive .navLabel::after {
   content: "";
   position: absolute;
-  left: 0;
   right: 0;
   bottom: -1px;
+  left: 0;
   height: 2px;
   background: var(--nav-accent);
   border-radius: 2px;
 }
 
-/* Points pill */
-
 .pointsFaq {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  box-sizing: border-box;
-  height: 33px;
   margin-left: auto;
-  padding: 0 12px 0 13px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
   color: var(--nav-accent);
   background: var(--nav-tint);
   border: 1px solid var(--nav-accent);
   border-radius: 14px;
+  text-decoration: none;
 }
 
 .sparkleIcon {
@@ -107,32 +121,34 @@
 }
 
 .pointsBalance {
-  font-size: 11px;
-  font-weight: 500;
   color: var(--nav-accent);
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
-/* Bell + profile (both are rounded squares) */
-
 .headerActions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 26px;
-  margin-left: 33px;
+  gap: 12px;
 }
 
-/* The bell SVG already contains its own rounded-square background,
-   so the image fills the whole button. */
+.notificationButton,
+.profileButton {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+
 .notificationButton {
-  display: block;
-  width: 33px;
-  height: 33px;
   padding: 0;
+  overflow: hidden;
   background: none;
   border: 0;
-  border-radius: 12px;
-  overflow: hidden;
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -141,7 +157,9 @@
   opacity: 0.85;
 }
 
-.notificationButton:focus-visible {
+.notificationButton:focus-visible,
+.profileButton:focus-visible,
+.pointsFaq:focus-visible {
   outline: 2px solid var(--nav-accent);
   outline-offset: 2px;
 }
@@ -153,44 +171,92 @@
 }
 
 .profileButton {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: 33px;
-  height: 33px;
   background: #fff;
   border: 1px solid #eceef6;
-  border-radius: 12px;
+  text-decoration: none;
 }
 
 .profileInitials {
+  color: var(--nav-muted);
   font-size: 11px;
   font-weight: 500;
-  color: var(--nav-muted);
 }
 
-@media (max-width: 800px) {
+@media (max-width: 960px) {
+  .headerRow {
+    display: grid;
+    grid-template-areas:
+      "brand points actions"
+      "nav nav nav";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 16px;
+    row-gap: 0;
+    min-height: 0;
+    padding-top: 6px;
+  }
+
+  .brand {
+    grid-area: brand;
+    min-height: 48px;
+  }
+
+  .navLinks {
+    grid-area: nav;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 20px;
+  }
+
   .navItem {
-    min-width: 0;
-    margin-right: 22px;
+    min-height: 46px;
+  }
+
+  .pointsFaq {
+    grid-area: points;
+    margin-left: 0;
   }
 
   .headerActions {
-    gap: 14px;
-    margin-left: 14px;
+    grid-area: actions;
+    gap: 10px;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 540px) {
+  .headerRow {
+    padding: 6px 16px 0;
+    column-gap: 10px;
+  }
+
+  .navLinks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 2px 8px;
+  }
+
   .navItem {
-    margin-right: 16px;
+    justify-content: center;
+    min-height: 42px;
+    font-size: 13px;
+  }
+
+  .navActive .navLabel::after {
+    bottom: -1px;
+  }
+
+  .pointsFaq {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 12px;
   }
 
   .pointsBalance {
     display: none;
   }
 
-  .pointsFaq {
-    padding: 0 10px;
+  .headerActions {
+    gap: 8px;
   }
 }
