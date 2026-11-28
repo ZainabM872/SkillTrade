@@ -9,6 +9,7 @@ const options = {
   swapOffers: [
     { listing_id: "8", title: "Guitar", duration_minutes: 60 },
     { listing_id: "9", title: "Short lesson", duration_minutes: 30 },
+    { listing_id: "10", title: "Volunteer lesson", duration_minutes:60,is_community:true },
   ],
 };
 afterEach(() => jest.restoreAllMocks());
@@ -52,6 +53,7 @@ test("only a complete return lesson with the matching duration can be submitted"
       />
     </MemoryRouter>,
   );
+  expect(screen.queryByRole("option", { name: /Volunteer lesson/ })).not.toBeInTheDocument();
   expect(
     screen.queryByRole("option", { name: /Short lesson/ }),
   ).not.toBeInTheDocument();

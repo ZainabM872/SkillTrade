@@ -13,10 +13,10 @@ function searchFor(value) {
   fireEvent.change(screen.getByRole("searchbox", { name: "Find an answer" }), { target: { value } });
 }
 
-test("shows the saved six answers with the introductory answer open", () => {
+test("shows the saved seven answers with the introductory answer open", () => {
   const { container } = renderPage();
-  expect(screen.getByRole("status")).toHaveTextContent("6 answers");
-  expect(container.querySelectorAll("details")).toHaveLength(6);
+  expect(screen.getByRole("status")).toHaveTextContent("7 answers");
+  expect(container.querySelectorAll("details")).toHaveLength(7);
   expect(container.querySelectorAll("details[open]")).toHaveLength(1);
   expect(screen.getByText("What are skill points?").closest("details")).toHaveAttribute("open");
   expect(screen.getByText("Learning-only booking · Not your balance")).toBeInTheDocument();
@@ -33,7 +33,7 @@ test("searches answer text case-insensitively and clear restores the initial vie
   userEvent.click(screen.getByRole("button", { name: "Clear", exact: true }));
   expect(screen.getByRole("searchbox")).toHaveValue("");
   expect(screen.getByRole("searchbox")).toHaveFocus();
-  expect(screen.getByRole("status")).toHaveTextContent("6 answers");
+  expect(screen.getByRole("status")).toHaveTextContent("7 answers");
   expect(screen.getByText("What are skill points?").closest("details")).toHaveAttribute("open");
   expect(screen.getByText("How many points does a session cost?").closest("details")).not.toHaveAttribute("open");
 });
@@ -46,7 +46,7 @@ test("shows an empty state and resets without losing any answers", () => {
   userEvent.click(screen.getByRole("button", { name: "Show all answers" }));
   expect(screen.queryByRole("heading", { name: "No matching answers" })).not.toBeInTheDocument();
   expect(screen.getByRole("searchbox")).toHaveFocus();
-  expect(screen.getByRole("status")).toHaveTextContent("6 answers");
+  expect(screen.getByRole("status")).toHaveTextContent("7 answers");
 });
 
 test.each([

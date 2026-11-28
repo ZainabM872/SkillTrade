@@ -9,6 +9,7 @@ const { createAuthRoutes, isProtectedWrite } = require("../auth/routes");
 const { createBookingRoutes } = require("../bookings/routes");
 const { createPointRoutes } = require("../points/routes");
 const { createAttendanceRoutes } = require("../attendance/routes");
+const { createRatingRoutes } = require("../ratings/routes");
 const { createCommunityRoutes } = require("../community/routes");
 test(
   "PostgreSQL: linked swaps, reserved learning points, rewards, attendance and unchanged historical bookings",
@@ -65,12 +66,13 @@ test(
       booking = createBookingRoutes(deps),
       points = createPointRoutes(deps),
       attendance = createAttendanceRoutes(deps),
-      community = createCommunityRoutes(deps);
+      community = createCommunityRoutes(deps),
+      ratings = createRatingRoutes(deps);
     const server = http.createServer(async (req, res) => {
       const u = new URL(req.url, "http://localhost");
       if (await auth.handleAuthRequest(req, res, u.pathname)) return;
       if (await booking(req, res, u)) return;
-      for (const handler of [points, attendance, community])
+      for (const handler of [points, attendance, community, ratings])
         if (await handler(req, res, u.pathname)) return;
       res.writeHead(404);
       res.end("{}");
@@ -117,6 +119,16 @@ test(
     const first = await offer(teacher, "Photography"),
       second = await offer(learner, "Guitar"),
       short = await offer(learner, "Short skill", 30);
+    // Profile and swaps share the signed-in user's published teaching listings.
+    const mySkills = (await call('learner','/api/teaching-listings')).listings;
+    assert.deepEqual(mySkills.map(row=>row.listing_id).sort(),[second.listing_id,short.listing_id].sort());
+    assert.equal(mySkills.find(row=>row.listing_id===second.listing_id).description,'Exchange integration test');
+    assert.ok(!(await call('teacher',`/api/teaching-listings?userId=${learner}`)).listings.some(row=>row.listing_id===second.listing_id));
+    const signedOut = await fetch(`http://127.0.0.1:${server.address().port}/api/teaching-listings`);
+    assert.equal(signedOut.status,401);
+    await pool.query("UPDATE skilltrade.skill_listings SET status='hidden' WHERE listing_id=$1",[short.listing_id]);
+    assert.ok(!(await call('learner','/api/teaching-listings')).listings.some(row=>row.listing_id===short.listing_id));
+    await pool.query("UPDATE skilltrade.skill_listings SET status='active' WHERE listing_id=$1",[short.listing_id]);
     const date = new Date(Date.now() + 15 * 86400000)
       .toISOString()
       .slice(0, 10);
@@ -124,6 +136,7 @@ test(
       "learner",
       `/api/listings/${first.listing_id}/booking-options?date=${date}`,
     );
+    assert.deepEqual(options.swapOffers,(await call('learner','/api/teaching-listings')).listings);
     assert.equal(options.learningCost, 60);
     assert.equal(options.availablePoints, 0);
     assert.ok(
@@ -383,6 +396,26 @@ test(
       (await call("learner", `/api/sessions/${paid2}`)).session.status,
       "completed",
     );
+    // Ratings persist and update the teacher's profile average without moving points.
+    const pointsBeforeRating = (await call('teacher','/api/points')).account.point_balance;
+    const newReview = (await call('learner',`/api/sessions/${paid2}/rating`,'PUT',{rating:5,comment:'Clear lesson.'})).review;
+    assert.equal(Number((await call('teacher','/api/points')).account.average_rating),5);
+    assert.equal((await call('teacher','/api/points')).account.review_count,1);
+    const editedReview = (await call('learner',`/api/sessions/${paid2}/rating`,'PUT',{rating:4,comment:'Updated feedback.'})).review;
+    assert.equal(editedReview.review_id,newReview.review_id);
+    assert.equal((await call('learner',`/api/sessions/${paid2}/rating`)).review.comment,'Updated feedback.');
+    assert.equal(Number((await call('teacher','/api/points')).account.average_rating),4);
+    assert.equal((await call('teacher','/api/points')).account.review_count,1);
+    assert.equal((await call('teacher','/api/points')).account.point_balance,pointsBeforeRating);
+    await call('outsider',`/api/sessions/${paid2}/rating`,'PUT',{rating:1},404);
+    const ratingReport=(await call('teacher','/api/reports','POST',{targetType:'review',targetId:newReview.review_id,reason:'Please review this feedback.'},201)).report;
+    await call('mod',`/api/moderation/reports/${ratingReport.report_id}`,'PATCH',{action:'hide',reason:'Review removed after moderation.'});
+    const afterHiding=(await call('teacher','/api/points')).account;
+    assert.equal(afterHiding.review_count,0);assert.equal(afterHiding.average_rating,null);
+    await call('learner',`/api/sessions/${paid2}/rating`,'PUT',{rating:5,comment:'Cannot restore hidden review.'},409);
+    assert.equal((await call('learner',`/api/sessions/${paid2}/rating`)).review.status,'hidden');
+    assert.equal(afterHiding.point_balance,pointsBeforeRating);
+
     // Unstarted swap cancellation cancels both legs and moves no points.
     const swap2 = (
       await call(
@@ -537,6 +570,7 @@ test(
     await call('teacher',`/api/sessions/${missedSwap}/accept`,'POST',{meetingLink:'https://example.invalid/swap',partnerMeetingLink:'https://example.invalid/return'});
     await pool.query("UPDATE skilltrade.sessions SET start_time=now()-interval '11 days',end_time=now()-interval '11 days'+interval '1 hour' WHERE session_id=$1",[missedSwap]);
     await call('learner',`/api/sessions/${missedSwap}/attendance/no-show`,'POST',{reason:'The teacher did not attend this swap.'});
+    assert.equal((await call('teacher','/api/point-sessions')).sessions.find(row=>row.session_id===missedOther).completion_blocked,true);
     const swapReport=(await call('mod','/api/moderation/reports')).reports.find(r=>r.session_id===missedSwap);
     await call('mod',`/api/moderation/reports/${swapReport.report_id}`,'PATCH',{action:'no_show',reason:'Reviewed this missed skill swap.'});
     assert.equal((await call('learner',`/api/sessions/${missedOther}`)).session.status,'cancelled');

@@ -746,3 +746,9 @@
     transition: none !important;
   }
 }
+
+/* Saved teaching skills keep the profile's existing cards and colours. */
+.profile-teaching-listings {display:grid;gap:16px;min-width:0;}
+.profile-teaching-listings > p {color:var(--profile-muted);font-size:14px;line-height:1.6;}
+.profile-teaching-listings .skill-illustration {background:linear-gradient(140deg,#eeeaff,#e5e1fa);}
+.profile-teaching-listings .skill-title,.profile-teaching-listings .skill-tags {overflow-wrap:anywhere;}

@@ -19,7 +19,7 @@ export default function ExchangeChoice({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const offers = (options?.swapOffers || []).filter(
-    (item) => item.duration_minutes === options?.listing.duration_minutes,
+    (item) => !item.is_community && item.duration_minutes === options?.listing.duration_minutes,
   );
   useEffect(() => {
     let cancelled = false;

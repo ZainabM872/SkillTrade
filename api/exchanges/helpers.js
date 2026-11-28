@@ -33,6 +33,7 @@ async function settleExchange(client, session) {
     )
   ).rows[0];
   if (!exchange) return false;
+  if (exchange.kind === "community") return true; // Volunteer teaching never generates points.
   if (exchange.kind === "points") {
     await client.query(
       `INSERT INTO skilltrade.point_transactions(session_id,from_user_id,amount,type,idempotency_key)

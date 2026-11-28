@@ -9,6 +9,8 @@ test('15 points per hour is calculated for every supported session length', () =
 });
 for(const [name,method,path,signedIn,protectedWrite,status] of [
  ['login required','GET','/api/sessions',false,true,401],
+ ['teaching listings need login','GET','/api/teaching-listings',false,true,401],
+ ['teaching listings are read only','POST','/api/teaching-listings',true,true,405],
  ['booking rejects cross-site writes','POST','/api/sessions',true,false,403],
  ['example session IDs rejected','GET','/api/sessions/example',true,true,400],
  ['GET cannot accept a request','GET','/api/sessions/2/accept',true,true,405]
