@@ -241,8 +241,8 @@ export default function Signup() {
 
           <div className="welcome-bonus-card">
             <span className="welcome-bonus-description">
-              A one-time welcome bonus for your first account.
-              Your first hour of learning is on us.
+              Your new account includes 15 welcome points.
+              Enough for a 30-minute points lesson.
             </span>
 
             <span className="welcome-bonus-points">

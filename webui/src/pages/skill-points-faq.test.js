@@ -13,10 +13,10 @@ function searchFor(value) {
   fireEvent.change(screen.getByRole("searchbox", { name: "Find an answer" }), { target: { value } });
 }
 
-test("shows the saved seven answers with the introductory answer open", () => {
+test("shows the saved eight answers with the introductory answer open", () => {
   const { container } = renderPage();
-  expect(screen.getByRole("status")).toHaveTextContent("7 answers");
-  expect(container.querySelectorAll("details")).toHaveLength(7);
+  expect(screen.getByRole("status")).toHaveTextContent("8 answers");
+  expect(container.querySelectorAll("details")).toHaveLength(8);
   expect(container.querySelectorAll("details[open]")).toHaveLength(1);
   expect(screen.getByText("What are skill points?").closest("details")).toHaveAttribute("open");
   expect(screen.getByText("Learning-only booking · Not your balance")).toBeInTheDocument();
@@ -33,7 +33,7 @@ test("searches answer text case-insensitively and clear restores the initial vie
   userEvent.click(screen.getByRole("button", { name: "Clear", exact: true }));
   expect(screen.getByRole("searchbox")).toHaveValue("");
   expect(screen.getByRole("searchbox")).toHaveFocus();
-  expect(screen.getByRole("status")).toHaveTextContent("7 answers");
+  expect(screen.getByRole("status")).toHaveTextContent("8 answers");
   expect(screen.getByText("What are skill points?").closest("details")).toHaveAttribute("open");
   expect(screen.getByText("How many points does a session cost?").closest("details")).not.toHaveAttribute("open");
 });
@@ -46,7 +46,7 @@ test("shows an empty state and resets without losing any answers", () => {
   userEvent.click(screen.getByRole("button", { name: "Show all answers" }));
   expect(screen.queryByRole("heading", { name: "No matching answers" })).not.toBeInTheDocument();
   expect(screen.getByRole("searchbox")).toHaveFocus();
-  expect(screen.getByRole("status")).toHaveTextContent("7 answers");
+  expect(screen.getByRole("status")).toHaveTextContent("8 answers");
 });
 
 test.each([
@@ -74,4 +74,11 @@ test("links to support, balance, rating, and the existing meeting preview", () =
   expect(within(balance).getByRole("link", { name: "View your points" })).toHaveAttribute("href", "/skill-points");
   searchFor("rating");
   expect(screen.getByRole("link", { name: "Rate a completed session" })).toHaveAttribute("href", "/rate-session");
+});
+
+ test("explains welcome points and the 30-minute first lesson", () => {
+  renderPage();
+  searchFor("welcome points");
+  expect(screen.getByText(/New accounts receive 15 welcome points once at signup/)).toBeInTheDocument();
+  expect(screen.getByText(/Logging in again does not award more points/)).toBeInTheDocument();
 });
