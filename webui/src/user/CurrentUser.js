@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAccountSummary } from "../hooks/AccountSummary";
+import { useOnlineStatus } from "../hooks/checkOnlineStatus";
 
 const CurrentUser = createContext(null);
 
@@ -18,8 +19,11 @@ export function CurrentUserProvider({ children }) {
   const [user, setUser] = useState(null);
   const { account } = useAccountSummary();
   const { pathname } = useLocation();
+  const online = useOnlineStatus();
 
   useEffect(() => {
+    if (!online) return;
+
     let active = true;
 
     async function loadCurrentUser() {
@@ -33,7 +37,9 @@ export function CurrentUserProvider({ children }) {
           return;
         }
         if (!response.ok) {
-          throw new Error(`Could not load signed-in user (${response.status}).`);
+          throw new Error(
+            `Could not load signed-in user (${response.status}).`,
+          );
         }
 
         const data = await response.json();
@@ -50,7 +56,6 @@ export function CurrentUserProvider({ children }) {
         if (active) setUser(currentUser);
       } catch (error) {
         if (active) {
-          setUser(null);
           console.error("Could not load the signed-in user:", error);
         }
       }
@@ -60,17 +65,20 @@ export function CurrentUserProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [pathname, online]);
 
   // Completion refreshes AccountSummary immediately, so every page sees the
   // same decimal balance without waiting for a route change.
-  const current = user && account && String(user.userId) === String(account.user_id)
-    ? { ...user, points: Number(account.point_balance), role: account.role || user.role }
-    : user;
+  const current =
+    user && account && String(user.userId) === String(account.user_id)
+      ? {
+          ...user,
+          points: Number(account.point_balance),
+          role: account.role || user.role,
+        }
+      : user;
   return (
-    <CurrentUser.Provider value={current}>
-      {children}
-    </CurrentUser.Provider>
+    <CurrentUser.Provider value={current}>{children}</CurrentUser.Provider>
   );
 }
 
