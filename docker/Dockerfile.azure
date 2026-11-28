@@ -26,6 +26,7 @@ COPY api/exchanges ./exchanges
 COPY --from=frontend /src/build /usr/share/nginx/html
 COPY docker/nginx.azure.conf /etc/nginx/http.d/default.conf
 COPY docker/supervisord.azure.conf /etc/supervisord.conf
+COPY docker/start-web.sh /app/start-web.sh
 # Match the existing Azure setting using the public roots bundled with Node.
 RUN node -e "require('fs').writeFileSync('/app/azure-ca.pem',require('tls').rootCertificates.join('\n'))"
 ENV PORT=3001 AUTH_COOKIE_SECURE=true
