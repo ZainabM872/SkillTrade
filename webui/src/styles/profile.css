@@ -752,3 +752,5 @@
 .profile-teaching-listings > p {color:var(--profile-muted);font-size:14px;line-height:1.6;}
 .profile-teaching-listings .skill-illustration {background:linear-gradient(140deg,#eeeaff,#e5e1fa);}
 .profile-teaching-listings .skill-title,.profile-teaching-listings .skill-tags {overflow-wrap:anywhere;}
+
+.profile-page .profile-teaching-empty { margin:16px 0 0; color:var(--profile-muted); font-size:14px; line-height:1.6; }

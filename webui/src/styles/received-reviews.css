@@ -1,0 +1,20 @@
+.profile-page .profile-review-button { display:inline-flex; align-items:center; gap:6px; padding:6px 0; background:none; border:0; color:#667085; font:inherit; cursor:pointer; text-align:left; }
+.profile-page .profile-review-button > span { color:#efa326; }
+.profile-page .profile-review-button:hover:not(:disabled) { color:#514bb7; text-decoration:underline; text-underline-offset:4px; }
+.profile-page .profile-review-button:disabled { cursor:default; }
+.received-reviews { box-sizing:border-box; width:min(680px,calc(100vw - 32px)); max-height:85vh; padding:28px; border:1px solid #e3def0; border-radius:22px; background:#fbfaff; color:#17213b; box-shadow:0 20px 70px #19103c26; font:16px Inter,system-ui,sans-serif; overflow:auto; }
+.received-reviews::backdrop { background:#17213b66; }
+.received-reviews-header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; }
+.received-reviews h2 { font-size:25px; margin:0 0 8px; letter-spacing:-.03em; }
+.received-reviews-header p { margin:0; color:#667085; font-size:14px; line-height:1.6; }
+.received-reviews button { padding:10px 14px; min-height:44px; border:1px solid #ddd5ef; border-radius:10px; background:#eee8fa; color:#514175; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.received-reviews button:focus-visible { outline:3px solid #a093e0; outline-offset:3px; }
+.received-reviews-list { list-style:none; display:grid; gap:16px; padding:0; margin:24px 0 0; }
+.received-reviews-list > li { padding:20px; border:1px solid #e5dfef; border-radius:14px; background:white; }
+.received-review-top { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.received-review-top > span { color:#65468d; white-space:nowrap; font-size:14px; font-weight:600; }
+.received-review-top > span > span { color:#efa326; }
+.received-review-session { font-size:13px; color:#667085; line-height:1.6; margin:8px 0 14px; overflow-wrap:anywhere; }
+.received-reviews blockquote { margin:0; font-size:15px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+.received-review-empty-comment { color:#667085; font-size:14px; }
+@media(max-width:480px) { .received-reviews { padding:20px; } .received-reviews-list > li { padding:16px; } .received-review-top { align-items:flex-start; } }

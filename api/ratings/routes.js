@@ -34,10 +34,11 @@ function createRatingRoutes({ pool, authenticate = async () => null, isProtected
 
   return async function handleRatingRequest(req, res, pathname) {
     const match = /^\/api\/sessions\/([^/]+)\/rating$/.exec(pathname);
-    if (!match) return false;
-    if (!['GET', 'PUT'].includes(req.method)) {
-      res.setHeader('Allow', 'GET, PUT');
-      send(res, 405, { error: 'Use GET to read or PUT to save a rating.' });
+    const received = pathname === '/api/reviews/received';
+    if (!match && !received) return false;
+    if (!(received ? ['GET'] : ['GET', 'PUT']).includes(req.method)) {
+      res.setHeader('Allow', received ? 'GET' : 'GET, PUT');
+      send(res, 405, { error: received ? 'Use GET to read received reviews.' : 'Use GET to read or PUT to save a rating.' });
       return true;
     }
 
@@ -54,8 +55,8 @@ function createRatingRoutes({ pool, authenticate = async () => null, isProtected
         send(res, 403, { error: 'Please submit this request from SkillTrade.' });
         return true;
       }
-      const sessionId = match[1];
-      if (!validId(sessionId)) {
+      const sessionId = match?.[1];
+      if (!received && !validId(sessionId)) {
         send(res, 400, { error: 'A real database session ID is required.' });
         return true;
       }
@@ -69,6 +70,25 @@ function createRatingRoutes({ pool, authenticate = async () => null, isProtected
       );
       if (!account.rows.length) {
         send(res, 403, { error: 'An active account is required.' });
+        return true;
+      }
+      if (received) {
+        // Only the signed-in recipient can read these reviews. Hidden feedback stays excluded.
+        const result = await client.query(
+          `SELECT r.review_id, r.session_id, r.rating, r.comment, r.created_at,
+                  reviewer.name AS reviewer_name, listing.title AS skill
+           FROM skilltrade.reviews r
+           JOIN skilltrade.users reviewer ON reviewer.user_id = r.reviewer_id
+           JOIN skilltrade.sessions s ON s.session_id = r.session_id
+           JOIN skilltrade.skill_listings listing ON listing.listing_id = s.listing_id
+           WHERE r.reviewee_id = $1 AND r.status = 'visible' AND s.status = 'completed'
+             AND (s.teacher_id = $1 OR s.learner_id = $1)
+           ORDER BY r.created_at DESC, r.review_id DESC LIMIT 100`,
+          [user.userId]
+        );
+        await client.query('COMMIT');
+        inTransaction = false;
+        send(res, 200, { reviews: result.rows });
         return true;
       }
       const result = await client.query(

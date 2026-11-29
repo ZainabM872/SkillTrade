@@ -433,6 +433,16 @@ test(
     assert.equal((await call('teacher','/api/points')).account.review_count,1);
     assert.equal((await call('teacher','/api/points')).account.point_balance,pointsBeforeRating);
     await call('outsider',`/api/sessions/${paid2}/rating`,'PUT',{rating:1},404);
+    const received=(await call('teacher','/api/reviews/received')).reviews;
+    assert.equal(received.length,1);
+    assert.equal(received[0].review_id,newReview.review_id);
+    assert.equal(received[0].comment,'Updated feedback.');
+    assert.equal(received[0].rating,4);
+    assert.equal(received[0].reviewer_name,'Swap learner');
+    assert.equal(received[0].skill,'Photography');
+    assert.equal(received[0].password_hash,undefined);
+    assert.equal(received[0].email,undefined);
+    assert.deepEqual((await call('outsider',`/api/reviews/received?userId=${teacher}`)).reviews,[]);
     const ratingReport=(await call('teacher','/api/reports','POST',{targetType:'review',targetId:newReview.review_id,reason:'Please review this feedback.'},201)).report;
     await call('mod',`/api/moderation/reports/${ratingReport.report_id}`,'PATCH',{action:'hide',reason:'Review removed after moderation.'});
     const afterHiding=(await call('teacher','/api/points')).account;
@@ -440,6 +450,7 @@ test(
     await call('learner',`/api/sessions/${paid2}/rating`,'PUT',{rating:5,comment:'Cannot restore hidden review.'},409);
     assert.equal((await call('learner',`/api/sessions/${paid2}/rating`)).review.status,'hidden');
     assert.equal(afterHiding.point_balance,pointsBeforeRating);
+    assert.deepEqual((await call('teacher','/api/reviews/received')).reviews,[]);
 
     // Unstarted swap cancellation cancels both legs and moves no points.
     const swap2 = (
