@@ -62,12 +62,7 @@ export default function TeachingSkills() {
       </div>
     );
   if (!listings.length)
-    return (
-      <p>
-        You haven’t published any active skills yet. Choose “Teach a new skill”
-        to add your first one. Or <Link to="/explore" state={{filters:{points:"Free community sessions"}}}>find a free community session</Link> to start learning.
-      </p>
-    );
+    return <p className="profile-teaching-empty">Share a skill you’d like to teach.</p>;
   return (
     <div className="profile-teaching-listings">
       <p>

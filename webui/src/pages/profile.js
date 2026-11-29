@@ -1,3 +1,4 @@
+import ReceivedReviews from '../components/ReceivedReviews';
 import TeachingSkills from '../components/TeachingSkills';
 import ReliabilityBadge from '../components/ReliabilityBadge';
 import React, { useState } from "react";
@@ -11,9 +12,10 @@ export default function Main() {
   const { account, error } = useAccountSummary();
   const currentUser = useCurrentUser();
   const displayName = currentUser?.name || account?.name;
-  const rating = !account ? "Rating unavailable" : account.review_count ? `${Number(account.average_rating).toFixed(1)} rating (${account.review_count} reviews)` : "No ratings yet";
+  const rating = !account ? "Rating unavailable" : account.review_count ? `${Number(account.average_rating).toFixed(1)} rating (${account.review_count} ${Number(account.review_count) === 1 ? "review" : "reviews"})` : "No ratings yet";
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -57,7 +59,7 @@ export default function Main() {
               </div>
               <h2 className="profile-name">{displayName || "Your account"}</h2>
               <p className="profile-rating">
-                <span aria-hidden="true">★</span> {rating}
+                <button type="button" className="profile-review-button" disabled={!account} aria-haspopup="dialog" aria-expanded={reviewsOpen} onClick={() => setReviewsOpen(true)}><span aria-hidden="true">★</span> {rating}</button>
               </p>
               <p className="profile-rating"><ReliabilityBadge value={account?.reliability} total={account ? Number(account.attended)+Number(account.no_shows) : undefined}/></p>
             </div>
@@ -155,6 +157,7 @@ export default function Main() {
           </div>
         </div>
       </main>
+      {reviewsOpen && <ReceivedReviews onClose={() => setReviewsOpen(false)} />}
     </div>
   );
 }

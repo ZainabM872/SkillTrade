@@ -121,3 +121,20 @@ test('unsupported methods return the allowed methods', async t => {
   assert.equal(result.response.status, 405);
   assert.equal(result.response.headers.get('allow'), 'GET, PUT');
 });
+
+test('received reviews require authentication even with a forged identity',async t=>{
+ const result=await request(t,{path:'/api/reviews/received',method:'GET',unauthenticated:true,headers:{'X-User-Id':'1'}});
+ assert.equal(result.response.status,401);assert.equal(result.queries.length,0);
+});
+test('received reviews are scoped to the authenticated recipient and exclude hidden feedback',async t=>{
+ const result=await request(t,{path:'/api/reviews/received?userId=999',method:'GET',userId:'2'});
+ assert.equal(result.response.status,200);
+ const query=result.queries.find(q=>q.sql.includes('r.reviewee_id'));
+ assert.deepEqual(query.values,['2']);assert.match(query.sql,/r.status = 'visible'/);assert.match(query.sql,/s.status = 'completed'/);
+ assert.equal(result.released,true);
+});
+test('received reviews are read-only',async t=>{
+ const result=await request(t,{path:'/api/reviews/received',method:'PUT'});
+ assert.equal(result.response.status,405);assert.equal(result.response.headers.get('allow'),'GET');
+ assert.equal(result.queries.length,0);
+});

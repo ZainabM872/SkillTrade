@@ -39,7 +39,7 @@ test("shows a real empty state for a new teacher", async () => {
   global.fetch = jest.fn(async () => response([]));
   render(<MemoryRouter><TeachingSkills /></MemoryRouter>);
   expect(
-    await screen.findByText(/haven’t published any active skills/),
+    await screen.findByText(/Share a skill you’d like to teach/),
   ).toBeInTheDocument();
   expect(screen.queryByRole("article")).not.toBeInTheDocument();
 });
@@ -72,7 +72,7 @@ test("returning to the profile refreshes newly published or hidden listings", as
     ).not.toBeInTheDocument(),
   );
   expect(
-    await screen.findByText(/haven’t published any active skills/),
+    await screen.findByText(/Share a skill you’d like to teach/),
   ).toBeInTheDocument();
 });
 
