@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import RateSession from './rate-session';
 
@@ -118,4 +118,12 @@ test('moderator-hidden ratings cannot be edited', async () => {
   review = { rating: 3, comment: '', status: 'hidden' };
   renderPage();
   expect(await screen.findByRole('button', { name: 'Edit your rating' })).toBeDisabled();
+});
+
+test('keeps back navigation and help separate with their original destinations',async()=>{
+ renderPage();
+ await screen.findByRole('button',{name:'Submit rating'});
+ const navigation=screen.getByRole('navigation',{name:'Rating navigation'});
+ expect(within(navigation).getByRole('link',{name:'Back to sessions'})).toHaveAttribute('href','/sessions');
+ expect(within(navigation).getByRole('link',{name:'Help',exact:true})).toHaveAttribute('href','/help');
 });
