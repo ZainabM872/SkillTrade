@@ -137,18 +137,28 @@ function RatingPage({ sessionId }) {
     setSaveError("");
   }
 
+  const backLabel = returnPath === "/sessions" ? "Back to sessions" : "Back to completed session";
+  const pageNavigation = (
+    <nav className="rs-page-nav" aria-label="Rating navigation">
+      <Link className="rs-back-link" to={returnPath} state={returnState} aria-label={backLabel}>
+        <span aria-hidden="true">←</span><span>{backLabel}</span>
+      </Link>
+      <Link className="rs-help-link" to="/help">Help</Link>
+    </nav>
+  );
+
   if (loading || loadError || !session) {
     return (
       <div className="rate-session-page">
         <NavBar />
         <main className="rs-main">
-          <Link className="flow-back" to={returnPath} state={returnState} aria-label={returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}>← {returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}</Link>
+          {pageNavigation}
           <div className="rs-heading"><p className="eyebrow">A MOMENT TO REFLECT</p><h1>Rate your session</h1></div>
           <section className="review-panel">
             {loading ? <p role="status">Loading your completed sessions…</p> : loadError ? <>
               <p role="alert">{loadError}</p>
               <button className="secondary" onClick={() => setRetry(value => value + 1)}>Try again</button>
-              <Link className="flow-back" to="/login">Log in</Link>
+              <Link className="rs-inline-link" to="/login">Log in</Link>
             </> : <>
               <h2>Choose a completed session</h2>
               <p>Select the session you’d like to rate. Only completed sessions saved to your account appear here.</p>
@@ -170,8 +180,7 @@ function RatingPage({ sessionId }) {
       <NavBar />
 
       <main className="rs-main">
-        <Link className="flow-back" to="/help">Help</Link>
-        <Link className="flow-back" to={returnPath} state={returnState} aria-label={returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}>← {returnPath === "/sessions" ? "Back to sessions" : "Back to completed session"}</Link>
+        {pageNavigation}
         <div className="rs-heading">
           <p className="eyebrow">A MOMENT TO REFLECT</p>
           <h1>Rate your session</h1>

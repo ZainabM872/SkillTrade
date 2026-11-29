@@ -376,3 +376,14 @@
 
 .rating-session-list { list-style: none; padding: 0; display: grid; gap: 12px; }
 .rating-session-list button { width: 100%; text-align: left; white-space: normal; }
+
+/* Page-level navigation stays separate from the rating heading. */
+.rate-session-page .rs-page-nav { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px 24px; margin-bottom:24px; }
+.rate-session-page .rs-back-link,
+.rate-session-page .rs-help-link,
+.rate-session-page .rs-inline-link { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:6px 0; font-size:14px; font-weight:500; line-height:1.5; color:#667085; text-decoration:none; }
+.rate-session-page .rs-help-link { margin-left:auto; color:#514bb7; }
+.rate-session-page .rs-page-nav a:hover,
+.rate-session-page .rs-inline-link:hover { color:#514bb7; text-decoration:underline; text-underline-offset:3px; }
+.rate-session-page .rs-page-nav a:focus-visible,
+.rate-session-page .rs-inline-link:focus-visible { outline:2px solid #a093e0; outline-offset:4px; border-radius:4px; }
