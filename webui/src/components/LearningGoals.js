@@ -98,15 +98,6 @@ export default function LearningGoals() {
             What have you always wanted to learn? Create your first goal
             and start tracking your progress.
           </p>
-          {!showForm && (
-            <button
-              type="button"
-              className="goal-empty-button"
-              onClick={() => setShowForm(true)}
-            >
-              Create your first goal
-            </button>
-          )}
         </div>
       ) : (
         <div className="goals-grid">
