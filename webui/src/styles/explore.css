@@ -432,3 +432,29 @@ main {
 .explore-report-link {align-self:flex-end;margin-right:6px;font-size:11px;color:#77718d;text-decoration:none;padding:5px;}
 .explore-report-link:hover {color:#514bb7;text-decoration:underline;}
 .explore-report-link:focus-visible {outline:2px solid #655bd3;outline-offset:3px;}
+
+.explore-card-thumb {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+}
+
+.explore-card-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.explore-card-thumb-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 24, 40, 0.72);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
