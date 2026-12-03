@@ -6,6 +6,38 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import Filters from "./filters";
 import { useOnlineStatus } from "../hooks/checkOnlineStatus";
 
+const CATEGORY_FALLBACK_IMAGES = {
+  music:
+    "https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=900&q=80",
+  "sports & movement":
+    "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=900&q=80",
+  sports:
+    "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=900&q=80",
+  "food & drink":
+    "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=900&q=80",
+  food:
+    "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=900&q=80",
+  art:
+    "https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80",
+  photography:
+    "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=80",
+  languages:
+    "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=900&q=80",
+  technology:
+    "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80",
+};
+
+const DEFAULT_FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=80";
+
+function getCategoryImage(category) {
+  if (!category) return DEFAULT_FALLBACK_IMAGE;
+  return (
+    CATEGORY_FALLBACK_IMAGES[category.trim().toLowerCase()] ||
+    DEFAULT_FALLBACK_IMAGE
+  );
+}
+
 export default function Explore() {
   const navigate = useNavigate();
   const [skills, setSkills] = useState([]);
@@ -17,8 +49,6 @@ export default function Explore() {
   const [filters, setFilters] = useState(location.state?.filters ?? {});
 
   const online = useOnlineStatus();
-  const [setFeaturedLoading] = useState(true);
-  const [setFeaturedError] = useState("");
 
   const handleApplyFilters = (values) => {
     setFilters(values);
@@ -66,10 +96,8 @@ export default function Explore() {
   const [query, setQuery] = useState(location.state?.query ?? "");
   const [category, setCategory] = useState("All");
   const [showFilters, setShowFilters] = useState(false);
-  //true if a filter is changed from default
   const q = query.trim().toLowerCase();
 
-  //true if a filter is changed from default
   const isSet = (value, anyLabel) => value && value !== anyLabel;
 
   const visible = skills.filter((s) => {
@@ -83,7 +111,6 @@ export default function Explore() {
     )
       return false;
 
-    // "In person" and "Online" also include listings offered both ways
     if (filters.points === "Free community sessions" && !s.is_community)
       return false;
     const type = filters.sessionType;
@@ -97,7 +124,6 @@ export default function Explore() {
     )
       return false;
 
-    // Learning-only bookings cost half a point per minute; swaps spend no points.
     if (
       isSet(filters.points, "Any cost") &&
       (s.is_community ? 0 : Number(s.duration_minutes) / 2) >
@@ -105,7 +131,6 @@ export default function Explore() {
     )
       return false;
 
-    // "60 minutes" becomes 60 (data type)
     if (
       isSet(filters.duration, "Any duration") &&
       Number(s.duration_minutes) !== parseFloat(filters.duration)
@@ -117,18 +142,15 @@ export default function Explore() {
 
   return (
     <main>
-      {/* top banner: identical to the home page */}
       <NavBar />
 
       <div className="explore-page">
-        {/* heading */}
         <p className="explore-eyebrow">FIND YOUR NEXT “I CAN”</p>
         <h1 className="explore-title">Explore skills</h1>
         <p className="explore-sub">
           A little curiosity goes a long way. Find people who can help you grow.
         </p>
 
-        {/* search + filters */}
         <form
           className="explore-search-row"
           role="search"
@@ -157,7 +179,6 @@ export default function Explore() {
           </button>
         </form>
 
-        {/* category pills */}
         <div className="explore-pills" role="group" aria-label="Categories">
           {categories.map((c) => (
             <button
@@ -172,7 +193,6 @@ export default function Explore() {
           ))}
         </div>
 
-        {/* results */}
         <div className="explore-results-header">
           <h2 className="explore-results-title">Skills for you</h2>
           <span className="explore-results-count">
@@ -190,64 +210,74 @@ export default function Explore() {
           </p>
         ) : visible.length > 0 ? (
           <div className="explore-grid">
-            {visible.map((s) => (
-              <article className="explore-card-group" key={s.listing_id}>
-                <button
-                  type="button"
-                  className="explore-card"
-                  aria-label={`Book ${s.title}`}
-                  onClick={() => navigate(`/booking?listing=${s.listing_id}`)}
-                >
-                  <span
-                    className={`explore-card-thumb explore-card-thumb--${
-                      s.category === "Music"
-                        ? "guitar"
-                        : s.category === "Photography"
-                          ? "photo"
-                          : s.category === "Languages"
-                            ? "korean"
-                            : "tech"
-                    }`}
+            {visible.map((s) => {
+              const fallbackSrc = getCategoryImage(s.category);
+              const thumbSrc = s.image_url?.trim() || fallbackSrc;
+
+              return (
+                <article className="explore-card-group" key={s.listing_id}>
+                  <button
+                    type="button"
+                    className="explore-card"
+                    aria-label={`Book ${s.title}`}
+                    onClick={() => navigate(`/booking?listing=${s.listing_id}`)}
                   >
-                    {s.category}
-                  </span>
-                  <span className="explore-card-title">{s.title}</span>
-                  <span className="explore-card-meta">
-                    {s.teacher_name} ·{" "}
-                    {s.session_mode === "online"
-                      ? "Online"
-                      : s.session_mode === "in_person"
-                        ? "In person"
-                        : "Online or in person"}
-                  </span>
-                  <span className="explore-card-rating">{s.description}</span>
-                  <span className="explore-card-rating">
-                    {s.review_count
-                      ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)`
-                      : "No ratings yet"}
-                  </span>
-                  <span className="explore-card-rating">
-                    <ReliabilityBadge
-                      value={s.reliability}
-                      total={s.reliability_sessions}
-                    />
-                  </span>
-                  <span className="explore-card-price">
-                    {s.duration_minutes} minutes ·{" "}
-                    {s.is_community
-                      ? "Free community session"
-                      : `Swap or use ${s.duration_minutes} points`}
-                  </span>
-                </button>
-                <Link
-                  className="explore-report-link"
-                  to={`/community?type=listing&id=${s.listing_id}`}
-                  aria-label={`Report listing: ${s.title}`}
-                >
-                  Report listing
-                </Link>
-              </article>
-            ))}
+                    <span className="explore-card-thumb">
+                      <img
+                        src={thumbSrc}
+                        alt=""
+                        className="explore-card-thumb-img"
+                        loading="lazy"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== fallbackSrc) {
+                            e.currentTarget.src = fallbackSrc;
+                          }
+                        }}
+                      />
+                      {s.category && (
+                        <span className="explore-card-thumb-badge">
+                          {s.category}
+                        </span>
+                      )}
+                    </span>
+                    <span className="explore-card-title">{s.title}</span>
+                    <span className="explore-card-meta">
+                      {s.teacher_name} ·{" "}
+                      {s.session_mode === "online"
+                        ? "Online"
+                        : s.session_mode === "in_person"
+                          ? "In person"
+                          : "Online or in person"}
+                    </span>
+                    <span className="explore-card-rating">{s.description}</span>
+                    <span className="explore-card-rating">
+                      {s.review_count
+                        ? `★ ${Number(s.average_rating).toFixed(1)} (${s.review_count} reviews)`
+                        : "No ratings yet"}
+                    </span>
+                    <span className="explore-card-rating">
+                      <ReliabilityBadge
+                        value={s.reliability}
+                        total={s.reliability_sessions}
+                      />
+                    </span>
+                    <span className="explore-card-price">
+                      {s.duration_minutes} minutes ·{" "}
+                      {s.is_community
+                        ? "Free community session"
+                        : `Swap or use ${s.duration_minutes} points`}
+                    </span>
+                  </button>
+                  <Link
+                    className="explore-report-link"
+                    to={`/community?type=listing&id=${s.listing_id}`}
+                    aria-label={`Report listing: ${s.title}`}
+                  >
+                    Report listing
+                  </Link>
+                </article>
+              );
+            })}
           </div>
         ) : (
           <p className="explore-empty">
@@ -256,7 +286,6 @@ export default function Explore() {
           </p>
         )}
 
-        {/* teach CTA */}
         <section className="explore-cta" aria-labelledby="explore-cta-title">
           <div className="explore-cta-text">
             <h2 id="explore-cta-title" className="explore-cta-title">
@@ -276,10 +305,9 @@ export default function Explore() {
         </section>
       </div>
 
-      {/* Filters popup */}
       {showFilters && (
         <Filters
-          initial={filters} // CHANGE 8 (NEW): lets the popup remember its choices
+          initial={filters}
           onClose={() => setShowFilters(false)}
           onApply={handleApplyFilters}
         />
