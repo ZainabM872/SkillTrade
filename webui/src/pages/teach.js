@@ -1,6 +1,5 @@
-
-import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useState, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from '../styles/teach.module.css';
 import NavBar from '../components/NavBar';
 
@@ -23,6 +22,7 @@ const INITIAL_FORM = {
   description: '',
   format: 'in-person',
   isCommunity: false,
+  image_url: '',
 };
 
 const DIFFICULTIES = [
@@ -40,6 +40,9 @@ const SESSION_FORMATS = [
 const POINTS_PER_HOUR = 15;
 
 const NEXT_ROUTE = '/teach/availability';
+const TEACHING_FAQ_ROUTE = '/teaching-faq';
+
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
 function validate(form) {
   const errors = {};
@@ -47,6 +50,16 @@ function validate(form) {
   if (!form.category) errors.category = 'Choose a category.';
   if (!form.difficulty) errors.difficulty = 'Choose a difficulty.';
   if (!form.description.trim()) errors.description = 'Add a short description.';
+
+  const imageVal = (form.image_url || '').trim();
+  if (
+    imageVal &&
+    !/^https?:\/\/.+/i.test(imageVal) &&
+    !imageVal.startsWith('data:image/')
+  ) {
+    errors.image_url = 'Enter a valid http(s) image URL or upload an image file.';
+  }
+
   return errors;
 }
 
@@ -68,11 +81,16 @@ function SparkleIcon() {
 }
 
 // Label + control + error message
-function Field({ id, label, error, children }) {
+function Field({ id, label, required = false, error, children }) {
   return (
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
         {label}
+        {required && (
+          <span className={styles.required} aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       {children}
       {error && (
@@ -89,6 +107,7 @@ function Field({ id, label, error, children }) {
 export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
 
   // Get the existing skill if the user came here by clicking Edit
   const existingSkill = location.state?.skill;
@@ -98,20 +117,59 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
   const [form, setForm] = useState(() => ({
     ...INITIAL_FORM,
     ...(existingSkill ?? {}),
+    image_url: existingSkill?.image_url ?? '',
   }));
 
   const [errors, setErrors] = useState({});
 
-  const update = (name) => (event) => {
-    const { value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-
-    // Clear a field's error as soon as the user edits it
+  const clearError = (name) => {
     setErrors((prev) => {
       const next = { ...prev };
       delete next[name];
       return next;
     });
+  };
+
+  const update = (name) => (event) => {
+    const { value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    clearError(name);
+  };
+
+  const handleImageFileChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setErrors((prev) => ({
+        ...prev,
+        image_url: 'Please choose an image file (JPG, PNG, WebP, etc.).',
+      }));
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setErrors((prev) => ({
+        ...prev,
+        image_url: 'Image must be smaller than 2 MB.',
+      }));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((prev) => ({ ...prev, image_url: String(reader.result || '') }));
+      clearError('image_url');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setForm((prev) => ({ ...prev, image_url: '' }));
+    clearError('image_url');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const handleSubmit = (event) => {
@@ -127,6 +185,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
           ...form,
           title: form.title.trim(),
           description: form.description.trim(),
+          image_url: form.image_url.trim() || null,
         },
       },
     });
@@ -138,6 +197,8 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': errors[name] ? `${id}-error` : undefined,
   });
+
+  const isDataUrl = form.image_url.startsWith('data:');
 
   return (
     <>
@@ -157,7 +218,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
             <form className={`${styles.card} ${styles.formCard}`} onSubmit={handleSubmit} noValidate>
               <h2 className={styles.cardTitle}>Tell us about your skill</h2>
 
-              <Field id="skill-title" label="Skill title" error={errors.title}>
+              <Field id="skill-title" label="Skill title" required error={errors.title}>
                 <input
                   {...a11y('title', 'skill-title')}
                   className={styles.control}
@@ -168,7 +229,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
               </Field>
 
               <div className={styles.row}>
-                <Field id="skill-category" label="Category" error={errors.category}>
+                <Field id="skill-category" label="Category" required error={errors.category}>
                   <select
                     {...a11y('category', 'skill-category')}
                     className={`${styles.control} ${styles.select}`}
@@ -186,7 +247,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                   </select>
                 </Field>
 
-                <Field id="skill-difficulty" label="Difficulty" error={errors.difficulty}>
+                <Field id="skill-difficulty" label="Difficulty" required error={errors.difficulty}>
                   <select
                     {...a11y('difficulty', 'skill-difficulty')}
                     className={`${styles.control} ${styles.select}`}
@@ -205,7 +266,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                 </Field>
               </div>
 
-              <Field id="skill-description" label="Description" error={errors.description}>
+              <Field id="skill-description" label="Description" required error={errors.description}>
                 <textarea
                   {...a11y('description', 'skill-description')}
                   className={`${styles.control} ${styles.textarea}`}
@@ -213,6 +274,41 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                   value={form.description}
                   onChange={update('description')}
                 />
+              </Field>
+
+              <Field id="skill-image" label="Cover photo (optional)" error={errors.image_url}>
+                <input
+                  {...a11y('image_url', 'skill-image')}
+                  className={styles.control}
+                  type="url"
+                  placeholder="Paste an image URL (https://...)"
+                  value={isDataUrl ? '' : form.image_url}
+                  onChange={update('image_url')}
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Upload a cover photo"
+                  className={styles.fileInput}
+                  onChange={handleImageFileChange}
+                />
+                {form.image_url && (
+                  <div className={styles.imagePreviewWrap}>
+                    <img
+                      src={form.image_url}
+                      alt="Skill cover preview"
+                      className={styles.imagePreview}
+                    />
+                    <button
+                      type="button"
+                      className={`${styles.pill} ${styles.removeImageButton}`}
+                      onClick={handleRemoveImage}
+                    >
+                      Remove image
+                    </button>
+                  </div>
+                )}
               </Field>
 
               <h2 className={`${styles.cardTitle} ${styles.formatTitle}`} id="format-heading">
@@ -236,13 +332,29 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                 })}
               </div>
 
-              <div className={styles.field}>
-                <label className={styles.label} htmlFor="community-session">
-                  <input id="community-session" type="checkbox" checked={form.isCommunity} onChange={event => setForm(previous => ({...previous,isCommunity:event.target.checked}))} />{' '}
-                  Offer a free community session
-                </label>
-                <p>Learners need no points and owe no return lesson. You volunteer your time; neither person earns or spends points.</p>
-              </div>
+              <label
+                className={`${styles.communityCard}${form.isCommunity ? ` ${styles.communityCardActive}` : ''}`}
+                htmlFor="community-session"
+              >
+                <input
+                  id="community-session"
+                  className={styles.communityCheckbox}
+                  type="checkbox"
+                  checked={form.isCommunity}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      isCommunity: event.target.checked,
+                    }))
+                  }
+                />
+                <span className={styles.communityBody}>
+                  <span className={styles.communityTitle}>Offer a free community session</span>
+                  <span className={styles.communityHint}>
+                    Volunteer your time for free. Learners spend no points, and neither of you earns or owes anything.
+                  </span>
+                </span>
+              </label>
               <button type="submit" className={styles.submitButton}>
                 Continue to availability
               </button>
@@ -257,12 +369,16 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
 
               <p className={styles.highlight}>
                 <SparkleIcon />
-                <span>{form.isCommunity ? 'Volunteer your time. This session earns no points.' : `Earn ${POINTS_PER_HOUR} points for every hour you teach.`}</span>
+                <span>
+                  {form.isCommunity
+                    ? 'Volunteer your time. This session earns no points.'
+                    : `Earn ${POINTS_PER_HOUR} points for every hour you teach.`}
+                </span>
               </p>
 
-              <a className={styles.textLink} href="/teaching-tips">
+              <Link className={styles.textLink} to={TEACHING_FAQ_ROUTE}>
                 Read teaching tips ↗
-              </a>
+              </Link>
             </aside>
           </div>
         </div>

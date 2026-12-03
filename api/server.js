@@ -1,4 +1,3 @@
-
 const http = require('node:http');
 const fs = require('node:fs');
 const { Pool } = require('pg');
@@ -51,6 +50,8 @@ const DAY_NUMBERS = {
   Sun: 6,
 };
 
+const MAX_BODY_BYTES = 4_000_000; // ~4 MB to accommodate base64 image uploads
+
 function sendJson(res, status, data) {
   res.writeHead(status);
   res.end(JSON.stringify(data));
@@ -59,26 +60,45 @@ function sendJson(res, status, data) {
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
+    let byteLength = 0;
 
     req.on('data', (chunk) => {
-      body += chunk;
-
-      if (body.length > 100_000) {
-        reject(new Error('Request body is too large.'));
+      byteLength += chunk.length;
+      if (byteLength > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Request body is too large.'), { status: 413 }));
         req.destroy();
+        return;
       }
+      body += chunk;
     });
 
     req.on('end', () => {
       try {
         resolve(JSON.parse(body));
       } catch {
-        reject(new Error('Invalid JSON request body.'));
+        reject(Object.assign(new Error('Invalid JSON request body.'), { status: 400 }));
       }
     });
 
     req.on('error', reject);
   });
+}
+
+function normalizeImageUrl(rawImageUrl) {
+  if (rawImageUrl === undefined || rawImageUrl === null || rawImageUrl === '') {
+    return { value: null };
+  }
+  if (typeof rawImageUrl !== 'string') {
+    return { error: 'Provide a valid image URL.' };
+  }
+  const trimmed = rawImageUrl.trim();
+  if (!trimmed) {
+    return { value: null };
+  }
+  if (!/^https?:\/\/.+/i.test(trimmed) && !trimmed.startsWith('data:image/')) {
+    return { error: 'Enter a valid http(s) image URL or image data URL.' };
+  }
+  return { value: trimmed };
 }
 
 // GET /api/listings
@@ -87,8 +107,8 @@ async function getListings(res) {
   try {
     const result = await pool.query(`
       SELECT l.listing_id, l.title, l.description, l.difficulty, l.session_mode,
-             l.duration_minutes, l.point_cost, l.is_community, u.name AS teacher_name,
-             c.name AS category, ratings.average_rating,
+             l.duration_minutes, l.point_cost, l.is_community, l.image_url,
+             u.name AS teacher_name, c.name AS category, ratings.average_rating,
              CASE WHEN coalesce(settings.show_reliability,true) THEN reliability.reliability END AS reliability,
              CASE WHEN coalesce(settings.show_reliability,true) THEN reliability.attended+reliability.no_shows END AS reliability_sessions,
              (SELECT count(*)::int FROM skilltrade.reviews rv WHERE rv.reviewee_id=u.user_id AND rv.status='visible') AS review_count
@@ -117,9 +137,9 @@ async function createListing(req, res, authUser) {
   let client;
 
   try {
-    const user = await authenticate(req);
-    if (!user) return sendJson(res, 401, { error: "Please log in to publish a listing." });
-    if (!isProtectedWrite(req)) return sendJson(res, 403, { error: "Publish through SkillTrade." });
+    if (!isProtectedWrite(req)) {
+      return sendJson(res, 403, { error: 'Publish through SkillTrade.' });
+    }
     const body = await readRequestBody(req);
 
     const {
@@ -133,6 +153,7 @@ async function createListing(req, res, authUser) {
       point_cost,
       availability,
       meetingLocations,
+      image_url,
     } = body;
 
     const teacherId = Number(authUser.userId ?? authUser.user_id);
@@ -149,15 +170,21 @@ async function createListing(req, res, authUser) {
       !availability ||
       typeof availability !== 'object' ||
       !Array.isArray(meetingLocations) ||
-      (format !== "online" && meetingLocations.length === 0)
+      (format !== 'online' && meetingLocations.length === 0)
     ) {
       return sendJson(res, 400, {
         error: 'Please provide valid listing information.',
       });
     }
     if (body.is_community !== undefined && typeof body.is_community !== 'boolean') {
-      return sendJson(res,400,{error:'Choose a valid community session option.'});
+      return sendJson(res, 400, { error: 'Choose a valid community session option.' });
     }
+
+    const parsedImage = normalizeImageUrl(image_url);
+    if (parsedImage.error) {
+      return sendJson(res, 400, { error: parsedImage.error });
+    }
+
     const isCommunity = body.is_community === true;
     const duration = Number(duration_minutes);
     const points = pointCost(duration);
@@ -209,8 +236,8 @@ async function createListing(req, res, authUser) {
       `INSERT INTO skilltrade.skill_listings
         (teacher_id, category_id, title, description,
          experience_level, difficulty, session_mode,
-         duration_minutes, point_cost, is_community, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active')
+         duration_minutes, point_cost, is_community, image_url, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active')
        RETURNING listing_id`,
       [
         teacherId,
@@ -223,6 +250,7 @@ async function createListing(req, res, authUser) {
         duration,
         points,
         isCommunity,
+        parsedImage.value,
       ]
     );
 

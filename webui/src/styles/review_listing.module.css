@@ -75,9 +75,23 @@
 
 .banner {
   position: relative;
+  overflow: hidden;
   height: 135px;
   background: var(--rl-tint);
   border-radius: 10px;
+}
+
+.banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(18, 24, 41, 0.58) 0%,
+    rgba(18, 24, 41, 0.12) 55%,
+    rgba(18, 24, 41, 0) 100%
+  );
+  pointer-events: none;
 }
 
 .bannerGrey,
@@ -88,16 +102,19 @@
   left: 50%;
   transform: translate(-50%, -50%);
   display: block;
+  z-index: 1;
 }
 
 .bannerGrey {
   width: 90px;
   height: 90px;
+  opacity: 0.85;
 }
 
 .bannerWhite {
   width: 72px;
   height: 72px;
+  opacity: 0.9;
 }
 
 .bannerIcon {
@@ -108,14 +125,16 @@
 .bannerLabel {
   position: absolute;
   bottom: 8px;
-  left: 0;
-  right: 0;
+  left: 8px;
+  right: 8px;
+  z-index: 2;
   text-align: center;
-  font-size: 8px;
-  font-weight: 600;
+  font-size: 8.5px;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--rl-accent);
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .previewBody {

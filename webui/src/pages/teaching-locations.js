@@ -98,10 +98,9 @@ function LocationForm({
 }
 
 export default function TeachingLocations() {
+  const navigate = useNavigate();
   const route = useLocation();
   const inTeachingFlow = route.pathname === "/teach/meeting-details";
-  const navigate = useNavigate();
-  const routeLocation = useLocation();
 
   // Information passed from previous pages or the Review Listing edit button
   const {
@@ -109,7 +108,9 @@ export default function TeachingLocations() {
     duration,
     availability,
     meetingLocations
-  } = routeLocation.state ?? {};
+  } = route.state ?? {};
+
+  const isOnlineOnly = skill?.format === "online";
 
   // If locations were passed through navigation, use those.
   // Otherwise, load saved locations from localStorage.
@@ -130,7 +131,11 @@ export default function TeachingLocations() {
   const [isAdding, setIsAdding] = useState(false);
   const [addError, setAddError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("Add the places where you’re happy to teach.");
+  const [message, setMessage] = useState(
+    isOnlineOnly
+      ? "Online format selected — you can continue straight to review or save optional spots."
+      : "Add the places where you’re happy to teach."
+  );
   const nameInput = useRef(null);
   const preview = locations;
 
@@ -170,7 +175,7 @@ export default function TeachingLocations() {
     event.preventDefault();
     if (saving) return;
 
-    if (!locations.length) {
+    if (!locations.length && !isOnlineOnly) {
       setMessage("Add at least one location before continuing.");
       return;
     }
@@ -182,7 +187,9 @@ export default function TeachingLocations() {
     }));
 
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+      if (clean.length) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+      }
       navigate("/teach/review-listing", {
         state: {
           skill,
@@ -191,7 +198,6 @@ export default function TeachingLocations() {
           meetingLocations: clean
         }
       });
-
     } catch (error) {
       console.error("Could not save locations:", error);
       setMessage("Could not save locations. Please try again.");
@@ -207,13 +213,27 @@ export default function TeachingLocations() {
     requestAnimationFrame(() => nameInput.current?.focus());
   }
 
+  const canContinue = !isAdding && !saving && (locations.length > 0 || isOnlineOnly);
+
   return (
     <div className="teaching-locations-page">
       <NavBar />
 
       <main className="tl-main">
-        <Link className="flow-back" to="/help">Help</Link>
-        <Link className="flow-back" to={inTeachingFlow ? "/teach/availability" : "/profile"} state={route.state} aria-label="Back to profile">← {inTeachingFlow ? "Back to availability" : "Back to profile"}</Link>
+        <div className="tl-top-bar">
+          <Link
+            className="flow-back"
+            to={inTeachingFlow ? "/teach/availability" : "/profile"}
+            state={route.state}
+            aria-label={inTeachingFlow ? "Back to availability" : "Back to profile"}
+          >
+            ← {inTeachingFlow ? "Back to availability" : "Back to profile"}
+          </Link>
+          <Link className="flow-back" to="/help">
+            Help
+          </Link>
+        </div>
+
         <div className="tl-heading">
           <p className="tl-eyebrow">MAKE IT EASY TO MEET</p>
           <h1>Teaching locations</h1>
@@ -281,11 +301,19 @@ export default function TeachingLocations() {
                 </button>
               )}
             </fieldset>
-            <aside className="tl-note"><h2>A clear meeting point helps</h2><p>Choose a public place and include a floor, entrance, or landmark so learners can find you.</p></aside>
-            <button className="tl-primary tl-continue" type="submit" disabled={!locations.length || isAdding || saving} aria-busy={saving}>
+            <aside className="tl-note">
+              <h2>A clear meeting point helps</h2>
+              <p>Choose a public place and include a floor, entrance, or landmark so learners can find you.</p>
+            </aside>
+            <button
+              className="tl-primary tl-continue"
+              type="submit"
+              disabled={!canContinue}
+              aria-busy={saving}
+            >
               {saving ? "Saving…" : "Continue"}
             </button>
-            <p className="tl-status" role="status">{message}</p> 
+            <p className="tl-status" role="status">{message}</p>
           </form>
 
           <aside className="tl-preview" aria-labelledby="tl-preview-title">

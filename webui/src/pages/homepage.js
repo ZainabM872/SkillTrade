@@ -7,6 +7,61 @@ import NavBar from "../components/NavBar";
 import { useCurrentUser } from "../user/CurrentUser";
 import { useOnlineStatus } from "../hooks/checkOnlineStatus";
 
+const CATEGORY_FALLBACK_IMAGES = {
+  music:
+    "https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=800&q=80",
+  art:
+    "https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=800&q=80",
+  "sports & movement":
+    "https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80",
+  sports:
+    "https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80",
+  "food & drink":
+    "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80",
+  food:
+    "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80",
+  languages:
+    "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80",
+  technology:
+    "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80",
+  photography:
+    "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80",
+};
+
+const CATEGORY_ID_FALLBACK_IMAGES = {
+  1: CATEGORY_FALLBACK_IMAGES.photography,
+  2: CATEGORY_FALLBACK_IMAGES.music,
+  3: CATEGORY_FALLBACK_IMAGES.art,
+  4: CATEGORY_FALLBACK_IMAGES["sports & movement"],
+  5: CATEGORY_FALLBACK_IMAGES["food & drink"],
+  6: CATEGORY_FALLBACK_IMAGES.languages,
+  7: CATEGORY_FALLBACK_IMAGES.technology,
+};
+
+const DEFAULT_SKILL_IMAGE =
+  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=80";
+
+function getSkillImage(skill) {
+  if (skill.image_url) return skill.image_url;
+
+  const rawCategory =
+    typeof skill.category === "string"
+      ? skill.category
+      : skill.category?.name || skill.category_name || "";
+  const normalizedKey = rawCategory.trim().toLowerCase();
+
+  if (normalizedKey && CATEGORY_FALLBACK_IMAGES[normalizedKey]) {
+    return CATEGORY_FALLBACK_IMAGES[normalizedKey];
+  }
+
+  const categoryId = skill.category_id ?? skill.category?.category_id;
+  if (categoryId != null && CATEGORY_ID_FALLBACK_IMAGES[Number(categoryId)]) {
+    return CATEGORY_ID_FALLBACK_IMAGES[Number(categoryId)];
+  }
+
+  return DEFAULT_SKILL_IMAGE;
+}
+
 function pickRandom(items, count) {
   const remaining = [...items];
   const picked = [];
@@ -161,11 +216,11 @@ export default function Main() {
                 <span
                   className="placeholder"
                   aria-hidden="true"
-                  style={
-                    s.image_url
-                      ? { backgroundImage: `url(${s.image_url})` }
-                      : undefined
-                  }
+                  style={{
+                    backgroundImage: `url(${getSkillImage(s)})`,
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
+                  }}
                 />
                 <span className="text-13">{s.title}</span>
                 <span className="text-14">

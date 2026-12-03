@@ -25,6 +25,9 @@
 .teaching-locations-page .tl-navigation a { min-width: 44px; min-height: 44px; padding: 12px; border-radius: 10px; font-size: 13px; color: var(--tl-muted); }
 .teaching-locations-page .tl-navigation a:hover, .teaching-locations-page .tl-back:hover { background: #eeecff; color: var(--tl-purple); }
 .teaching-locations-page .tl-main { max-width: 1184px; padding: 44px 32px; margin: auto; }
+.teaching-locations-page .tl-top-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.teaching-locations-page .flow-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--tl-border); border-radius: 999px; background: white; color: var(--tl-muted); font-size: 13px; font-weight: 500; transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+.teaching-locations-page .flow-back:hover { background: #eeecff; border-color: #c9c7ed; color: var(--tl-purple); }
 .teaching-locations-page .tl-heading { margin-bottom: 32px; }
 .teaching-locations-page .tl-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; color: var(--tl-purple); margin: 0 0 12px; }
 .teaching-locations-page h1 { font-size: 36px; letter-spacing: -1.2px; line-height: 1.2; margin: 0 0 12px; }

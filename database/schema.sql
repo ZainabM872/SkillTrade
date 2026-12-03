@@ -84,9 +84,10 @@ CREATE TABLE skill_listings(
     difficulty VARCHAR(30),
     session_mode VARCHAR(20) NOT NULL CHECK (session_mode IN ('online','in_person','both')),
     duration_minutes INT NOT NULL CHECK (duration_minutes > 0),
-point_cost NUMERIC(6, 1) NOT NULL CHECK (point_cost > 0),    status varchar(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','hidden')),
+    point_cost NUMERIC(6, 1) NOT NULL CHECK (point_cost > 0),
+    image_url TEXT,
+    status varchar(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','hidden')),
     created_at timestamptz NOT NULL DEFAULT now()
-
 );
 
 
