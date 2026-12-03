@@ -220,15 +220,20 @@ export default function TeachingLocations() {
       <NavBar />
 
       <main className="tl-main">
-        <Link className="flow-back" to="/help">Help</Link>
-        <Link
-          className="flow-back"
-          to={inTeachingFlow ? "/teach/availability" : "/profile"}
-          state={route.state}
-          aria-label={inTeachingFlow ? "Back to availability" : "Back to profile"}
-        >
-          ← {inTeachingFlow ? "Back to availability" : "Back to profile"}
-        </Link>
+        <div className="tl-top-bar">
+          <Link
+            className="flow-back"
+            to={inTeachingFlow ? "/teach/availability" : "/profile"}
+            state={route.state}
+            aria-label={inTeachingFlow ? "Back to availability" : "Back to profile"}
+          >
+            ← {inTeachingFlow ? "Back to availability" : "Back to profile"}
+          </Link>
+          <Link className="flow-back" to="/help">
+            Help
+          </Link>
+        </div>
+
         <div className="tl-heading">
           <p className="tl-eyebrow">MAKE IT EASY TO MEET</p>
           <h1>Teaching locations</h1>
