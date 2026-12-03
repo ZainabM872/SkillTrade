@@ -81,11 +81,16 @@ function SparkleIcon() {
 }
 
 // Label + control + error message
-function Field({ id, label, error, children }) {
+function Field({ id, label, required = false, error, children }) {
   return (
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
         {label}
+        {required && (
+          <span className={styles.required} aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       {children}
       {error && (
@@ -213,7 +218,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
             <form className={`${styles.card} ${styles.formCard}`} onSubmit={handleSubmit} noValidate>
               <h2 className={styles.cardTitle}>Tell us about your skill</h2>
 
-              <Field id="skill-title" label="Skill title" error={errors.title}>
+              <Field id="skill-title" label="Skill title" required error={errors.title}>
                 <input
                   {...a11y('title', 'skill-title')}
                   className={styles.control}
@@ -224,7 +229,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
               </Field>
 
               <div className={styles.row}>
-                <Field id="skill-category" label="Category" error={errors.category}>
+                <Field id="skill-category" label="Category" required error={errors.category}>
                   <select
                     {...a11y('category', 'skill-category')}
                     className={`${styles.control} ${styles.select}`}
@@ -242,7 +247,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                   </select>
                 </Field>
 
-                <Field id="skill-difficulty" label="Difficulty" error={errors.difficulty}>
+                <Field id="skill-difficulty" label="Difficulty" required error={errors.difficulty}>
                   <select
                     {...a11y('difficulty', 'skill-difficulty')}
                     className={`${styles.control} ${styles.select}`}
@@ -261,7 +266,7 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                 </Field>
               </div>
 
-              <Field id="skill-description" label="Description" error={errors.description}>
+              <Field id="skill-description" label="Description" required error={errors.description}>
                 <textarea
                   {...a11y('description', 'skill-description')}
                   className={`${styles.control} ${styles.textarea}`}
