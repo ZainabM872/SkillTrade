@@ -196,9 +196,14 @@ export default function Main() {
 
         <div className="section-header">
           <span className="section-title">Featured skills</span>
-          <span className="section-link">Explore all →</span>
+          <button
+            type="button"
+            className="section-link"
+            onClick={() => navigate("/explore", { state: { query } })}
+          >
+            Explore all →
+          </button>
         </div>
-
         {/* clickable: each skill card */}
         {featuredLoading ? (
           <p role="status">Loading skills...</p>
