@@ -50,6 +50,8 @@ const DAY_NUMBERS = {
   Sun: 6,
 };
 
+const MAX_BODY_BYTES = 4_000_000; // ~4 MB to accommodate base64 image uploads
+
 function sendJson(res, status, data) {
   res.writeHead(status);
   res.end(JSON.stringify(data));
@@ -58,21 +60,23 @@ function sendJson(res, status, data) {
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
+    let byteLength = 0;
 
     req.on('data', (chunk) => {
-      body += chunk;
-
-      if (body.length > 100_000) {
-        reject(new Error('Request body is too large.'));
+      byteLength += chunk.length;
+      if (byteLength > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Request body is too large.'), { status: 413 }));
         req.destroy();
+        return;
       }
+      body += chunk;
     });
 
     req.on('end', () => {
       try {
         resolve(JSON.parse(body));
       } catch {
-        reject(new Error('Invalid JSON request body.'));
+        reject(Object.assign(new Error('Invalid JSON request body.'), { status: 400 }));
       }
     });
 
@@ -133,9 +137,9 @@ async function createListing(req, res, authUser) {
   let client;
 
   try {
-    const user = await authenticate(req);
-    if (!user) return sendJson(res, 401, { error: "Please log in to publish a listing." });
-    if (!isProtectedWrite(req)) return sendJson(res, 403, { error: "Publish through SkillTrade." });
+    if (!isProtectedWrite(req)) {
+      return sendJson(res, 403, { error: 'Publish through SkillTrade.' });
+    }
     const body = await readRequestBody(req);
 
     const {
@@ -166,14 +170,14 @@ async function createListing(req, res, authUser) {
       !availability ||
       typeof availability !== 'object' ||
       !Array.isArray(meetingLocations) ||
-      (format !== "online" && meetingLocations.length === 0)
+      (format !== 'online' && meetingLocations.length === 0)
     ) {
       return sendJson(res, 400, {
         error: 'Please provide valid listing information.',
       });
     }
     if (body.is_community !== undefined && typeof body.is_community !== 'boolean') {
-      return sendJson(res,400,{error:'Choose a valid community session option.'});
+      return sendJson(res, 400, { error: 'Choose a valid community session option.' });
     }
 
     const parsedImage = normalizeImageUrl(image_url);
