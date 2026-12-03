@@ -329,3 +329,59 @@
     margin-top: 32px;
   }
 }
+
+/* Free community session card */
+
+.communityCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 14px 16px;
+  background: var(--teach-bg);
+  border: 1px solid var(--teach-border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.communityCard:hover {
+  border-color: #cfd2e3;
+}
+
+.communityCardActive {
+  background: var(--teach-tint);
+  border-color: var(--teach-accent);
+}
+
+.communityCard:focus-within {
+  outline: 2px solid var(--teach-accent);
+  outline-offset: 2px;
+}
+
+.communityCheckbox {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--teach-accent);
+  cursor: pointer;
+}
+
+.communityBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.communityTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teach-ink);
+}
+
+.communityHint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--teach-muted);
+}
