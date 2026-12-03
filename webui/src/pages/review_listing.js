@@ -30,6 +30,61 @@ const CATEGORIES = {
   other: 'Other',
 };
 
+const CATEGORY_FALLBACK_IMAGES = {
+  music:
+    'https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=800&q=80',
+  art:
+    'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=800&q=80',
+  'sports & movement':
+    'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80',
+  sports:
+    'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80',
+  'food & drink':
+    'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80',
+  food:
+    'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80',
+  languages:
+    'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80',
+  technology:
+    'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+  photography:
+    'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+};
+
+const CATEGORY_ID_FALLBACK_IMAGES = {
+  1: CATEGORY_FALLBACK_IMAGES.photography,
+  2: CATEGORY_FALLBACK_IMAGES.music,
+  3: CATEGORY_FALLBACK_IMAGES.art,
+  4: CATEGORY_FALLBACK_IMAGES['sports & movement'],
+  5: CATEGORY_FALLBACK_IMAGES['food & drink'],
+  6: CATEGORY_FALLBACK_IMAGES.languages,
+  7: CATEGORY_FALLBACK_IMAGES.technology,
+};
+
+const DEFAULT_SKILL_IMAGE =
+  'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=80';
+
+function getPreviewImage(listing) {
+  if (listing.image_url) return listing.image_url;
+
+  const rawCategory =
+    typeof listing.category === 'string'
+      ? listing.category
+      : listing.category?.name || listing.category_name || '';
+  const normalizedKey = rawCategory.trim().toLowerCase();
+
+  if (normalizedKey && CATEGORY_FALLBACK_IMAGES[normalizedKey]) {
+    return CATEGORY_FALLBACK_IMAGES[normalizedKey];
+  }
+
+  const categoryId = listing.category_id ?? listing.category?.category_id;
+  if (categoryId != null && CATEGORY_ID_FALLBACK_IMAGES[Number(categoryId)]) {
+    return CATEGORY_ID_FALLBACK_IMAGES[Number(categoryId)];
+  }
+
+  return DEFAULT_SKILL_IMAGE;
+}
+
 const CATEGORY_ICONS = {
   music: guitarIcon,
   sports: skateIcon
@@ -94,6 +149,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
 
   const listing = {
     ...(skill ?? {}),
+    image_url: skill?.image_url ?? null,
     duration: duration ?? null,
     availability: normalizeAvailability(availability, duration ?? 60),
     meetingLocations: (meetingLocations ?? []).map((item) => ({
@@ -102,13 +158,16 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
     }))
   };
 
+  const categoryKey = String(listing.category ?? '').toLowerCase();
   const categoryLabel =
-    CATEGORIES[listing.category] ?? listing.category ?? 'Other';
+    CATEGORIES[categoryKey] ?? listing.category ?? 'Other';
 
   const difficultyLabel =
     DIFFICULTIES[listing.difficulty] ?? 'Not specified';
 
-  const icon = CATEGORY_ICONS[listing.category];
+  const icon = CATEGORY_ICONS[categoryKey];
+  const previewImage = getPreviewImage(listing);
+  const hasCustomImage = Boolean(listing.image_url);
 
   const points = !listing.isCommunity && listing.duration
     ? getPoints(listing.duration)
@@ -139,6 +198,7 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
       difficulty: listing.difficulty,
       experience_level: null,
       format: listing.format,
+      image_url: listing.image_url || null,
       duration_minutes: Number(listing.duration),
       point_cost: Number(points),
       is_community: listing.isCommunity === true,
@@ -194,12 +254,23 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
 
             {/* Listing preview */}
             <article className={styles.preview} aria-label="Listing preview">
-              <div className={styles.banner}>
-                <img className={styles.bannerGrey} src={greyCircle} alt="" />
-                <img className={styles.bannerWhite} src={whiteCircle} alt="" />
+              <div
+                className={styles.banner}
+                style={{
+                  backgroundImage: `url(${previewImage})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }}
+              >
+                {!hasCustomImage && (
+                  <>
+                    <img className={styles.bannerGrey} src={greyCircle} alt="" />
+                    <img className={styles.bannerWhite} src={whiteCircle} alt="" />
 
-                {icon && (
-                  <img className={styles.bannerIcon} src={icon} alt="" />
+                    {icon && (
+                      <img className={styles.bannerIcon} src={icon} alt="" />
+                    )}
+                  </>
                 )}
 
                 <span className={styles.bannerLabel}>
@@ -269,13 +340,22 @@ export default function ReviewListing({ currentUser: providedCurrentUser }) {
                   <strong>Description:</strong>{' '}
                   {listing.description || 'No description provided.'}
                 </p>
+
+                <p className={styles.cardText}>
+                  <strong>Cover photo:</strong>{' '}
+                  {listing.image_url
+                    ? listing.image_url.startsWith('data:')
+                      ? 'Uploaded image file'
+                      : listing.image_url
+                    : 'Using category default'}
+                </p>
               </section>
 
               {/* Availability */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h2 className={styles.cardTitle}>
-                    Availability &amp; points
+                    Availability & points
                   </h2>
 
                   <Link
