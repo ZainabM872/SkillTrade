@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from '../styles/teach.module.css';
 import NavBar from '../components/NavBar';
 
@@ -40,6 +40,7 @@ const SESSION_FORMATS = [
 const POINTS_PER_HOUR = 15;
 
 const NEXT_ROUTE = '/teach/availability';
+const TEACHING_FAQ_ROUTE = '/teaching-faq';
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -367,9 +368,9 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                 </span>
               </p>
 
-              <a className={styles.textLink} href="/teaching-tips">
+              <Link className={styles.textLink} to={TEACHING_FAQ_ROUTE}>
                 Read teaching tips ↗
-              </a>
+              </Link>
             </aside>
           </div>
         </div>
