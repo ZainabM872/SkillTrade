@@ -327,26 +327,29 @@ export default function Teach({ currentUser = MOCK_CURRENT_USER }) {
                 })}
               </div>
 
-              <div className={styles.field}>
-                <label className={styles.label} htmlFor="community-session">
-                  <input
-                    id="community-session"
-                    type="checkbox"
-                    checked={form.isCommunity}
-                    onChange={(event) =>
-                      setForm((previous) => ({
-                        ...previous,
-                        isCommunity: event.target.checked,
-                      }))
-                    }
-                  />{' '}
-                  Offer a free community session
-                </label>
-                <p>
-                  Learners need no points and owe no return lesson. You volunteer your time;
-                  neither person earns or spends points.
-                </p>
-              </div>
+              <label
+                className={`${styles.communityCard}${form.isCommunity ? ` ${styles.communityCardActive}` : ''}`}
+                htmlFor="community-session"
+              >
+                <input
+                  id="community-session"
+                  className={styles.communityCheckbox}
+                  type="checkbox"
+                  checked={form.isCommunity}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      isCommunity: event.target.checked,
+                    }))
+                  }
+                />
+                <span className={styles.communityBody}>
+                  <span className={styles.communityTitle}>Offer a free community session</span>
+                  <span className={styles.communityHint}>
+                    Volunteer your time for free. Learners spend no points, and neither of you earns or owes anything.
+                  </span>
+                </span>
+              </label>
               <button type="submit" className={styles.submitButton}>
                 Continue to availability
               </button>
