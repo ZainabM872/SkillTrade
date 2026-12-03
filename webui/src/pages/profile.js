@@ -7,7 +7,6 @@ import "../styles/profile.css";
 import { useAccountSummary } from "../hooks/AccountSummary";
 import NavBar from "../components/NavBar";
 import { getUserInitials, useCurrentUser } from "../user/CurrentUser";
-import LearningGoals from "../components/LearningGoals";
 
 export default function Main() {
   const { account, error } = useAccountSummary();
@@ -112,7 +111,24 @@ export default function Main() {
             </section>
 
             <section className="learning-section">
-              <LearningGoals />
+              <h2 className="content-heading">Skills I want to learn</h2>
+              <div className="learning-card">
+                <div className="learning-tags">
+                  <span className="learning-tag">🎸 Guitar</span>
+                  <span className="learning-tag">🇰🇷 Korean</span>
+                </div>
+                <p className="learning-description">
+                  Stay curious. Your next skill is waiting.
+                </p>
+                <div className="learning-links">
+                  <Link to="/meeting-location" className="text-link">
+                    Preview a guitar meeting location →
+                  </Link>
+                  <Link to="/explore" className="text-link">
+                    Explore skills →
+                  </Link>
+                </div>
+              </div>
             </section>
 
             <section className="activity-section">
