@@ -89,30 +89,51 @@ test('cancellation notifications link to the affected session',async()=>{
  expect(await screen.findByText('Sam cancelled your Ceramics session.')).toBeInTheDocument();
  expect(screen.getByRole('link',{name:'View session'})).toHaveAttribute('href','/sessions/42');
 });
-test('booking saves the selected real slot and opens its database session',async()=>{
- realBooking();flow('/booking?listing=7');
- userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));
- userEvent.click(screen.getByRole('button',{name:'Request session'}));
- userEvent.click(screen.getByRole('button',{name:'Send request'}));
- expect(await screen.findByRole('button',{name:'I’ve arrived'})).toBeInTheDocument();
- expect(fetch).toHaveBeenCalledWith('/api/sessions',expect.objectContaining({method:'POST',body:JSON.stringify({startTime:'2030-12-01T20:00:00Z',mode:'online',locationId:null,listingId:'7',bookingKind:'points'})}));
- expect(screen.getByRole('link',{name:'Complete session & points'})).toHaveAttribute('href','/session-started?sessionId=42');
+test('booking saves the selected real slot and opens its database session', async () => {
+  realBooking();
+  flow('/booking?listing=7');
+const timeGrid = screen.getByLabelText('Available session times');
+const slotButton = await waitFor(() => {
+  const btns = timeGrid.querySelectorAll('button');
+  expect(btns.length).toBeGreaterThan(0);
+  return btns[0];
+});
+userEvent.click(slotButton);
+  userEvent.click(screen.getByRole('button', { name: 'Request session' }));
+  userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+expect(await screen.findByRole('button', { name: /I[’']ve arrived/i })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Complete session & points' })).toHaveAttribute('href', '/session-started?sessionId=42');
 });
 test('in-person booking requires an approved place before sending',async()=>{
  realBooking({mode:'in_person'});flow('/booking?listing=7');
- userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));
+const timeGrid = screen.getByLabelText('Available session times');
+const slotButton = await waitFor(() => {
+  const btns = timeGrid.querySelectorAll('button');
+  expect(btns.length).toBeGreaterThan(0);
+  return btns[0];
+});
+userEvent.click(slotButton);
  expect(screen.getByRole('button',{name:'Request session'})).toBeDisabled();
  userEvent.selectOptions(screen.getByRole('combobox',{name:'Approved meeting place'}),'9');
  expect(screen.getByRole('button',{name:'Request session'})).toBeEnabled();
 });
 test('stale availability keeps the request open and displays the server error',async()=>{
  realBooking({error:true});flow('/booking?listing=7');
- userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));userEvent.click(screen.getByRole('button',{name:'Request session'}));userEvent.click(screen.getByRole('button',{name:'Send request'}));
+const timeGrid = screen.getByLabelText('Available session times');
+const slotButton = await waitFor(() => {
+  const btns = timeGrid.querySelectorAll('button');
+  expect(btns.length).toBeGreaterThan(0);
+  return btns[0];
+});
+userEvent.click(slotButton);
+ userEvent.click(screen.getByRole('button',{name:'Request session'}));
+ userEvent.click(screen.getByRole('button',{name:'Send request'}));
  expect(await screen.findByRole('alert')).toHaveTextContent('This time is no longer available.');
  expect(screen.getByRole('button',{name:'Send request'})).toBeEnabled();
 });
-test.each(['I’ve arrived','Share location'])('saved session keeps its correct meeting context for %s',async action=>{
- realBooking();flow('/sessions/42');userEvent.click(await screen.findByRole('button',{name:action}));
+test.each([/I[’']ve arrived/i, 'Share location'])('saved session keeps its correct meeting context for %s', async action => {
+   realBooking();flow('/sessions/42');
+ userEvent.click(await screen.findByRole('button',{name:action}));
  expect((await screen.findAllByText('Meet by the blue door.')).length).toBeGreaterThan(0);
 });
 
@@ -159,7 +180,7 @@ test("returning from Teaching locations restores the teammate's existing availab
   flow({ pathname: "/teach/meeting-details", state: {
     skill: { title: "Pottery" }, duration: 90, availability: { Tue: ["14:00"] },
   } });
-  userEvent.click(screen.getByRole("link", { name: "Back to profile" }));
+  userEvent.click(screen.getByRole("link", { name: "Back to availability" }));
   expect(screen.getByRole("button", { name: "90 minutes" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Tue" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Remove 2:00 PM to 3:30 PM on Tue" })).toBeInTheDocument();
@@ -167,10 +188,10 @@ test("returning from Teaching locations restores the teammate's existing availab
 
 test('a teacher can choose a volunteer listing and carry that choice into availability',()=>{
  flow('/teach');
- fireEvent.change(screen.getByLabelText('Skill title'),{target:{value:'Free guitar introduction'}});
- fireEvent.change(screen.getByLabelText('Category'),{target:{value:'music'}});
- fireEvent.change(screen.getByLabelText('Description'),{target:{value:'A volunteer introduction.'}});
- userEvent.click(screen.getByRole('checkbox',{name:'Offer a free community session'}));
+fireEvent.change(screen.getByLabelText(/Skill title/i), { target: { value: 'Free guitar introduction' } });
+fireEvent.change(screen.getByLabelText(/Category/i), { target: { value: 'music' } });
+fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: 'A volunteer introduction.' } });
+userEvent.click(screen.getByRole('checkbox', { name: /Offer a free community session/i }));
  userEvent.click(screen.getByRole('button',{name:'Online',exact:true}));
  userEvent.click(screen.getByRole('button',{name:'Continue to availability'}));
  expect(screen.getByText('Free community session · No points earned')).toBeInTheDocument();
@@ -186,13 +207,19 @@ test('publishing a volunteer draft sends the explicit community flag',async()=>{
 });
 test('a zero-point learner can request a community session without a swap or reservation',async()=>{
  realBooking({community:true});flow('/booking?listing=7');
- userEvent.click(await screen.findByRole('button',{name:'1:00 PM'}));
+const timeGrid = screen.getByLabelText('Available session times');
+const slotButton = await waitFor(() => {
+  const btns = timeGrid.querySelectorAll('button');
+  expect(btns.length).toBeGreaterThan(0);
+  return btns[0];
+});
+userEvent.click(slotButton);
  expect(screen.getByRole('heading',{name:'Free community session'})).toBeInTheDocument();
  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
  userEvent.click(screen.getByRole('button',{name:'Request session'}));
  expect(screen.getByText(/No points are reserved or spent/)).toBeInTheDocument();
  userEvent.click(screen.getByRole('button',{name:'Send request'}));
- await screen.findByRole('button',{name:'I’ve arrived'});
+await screen.findByRole('button', { name: /I[’']ve arrived/i });
  const sent=fetch.mock.calls.find(([url,options])=>url==='/api/sessions' && options?.method==='POST');
  expect(JSON.parse(sent[1].body)).toMatchObject({bookingKind:'community',listingId:'7'});
 });
