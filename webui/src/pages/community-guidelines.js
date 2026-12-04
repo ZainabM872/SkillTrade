@@ -1,8 +1,7 @@
-import LivePoints from "../components/LivePoints";
-
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import "../styles/community-guidelines.css"
+import LivePoints from "../components/LivePoints";
+import "../styles/community-guidelines.css";
 
 const guidelines = [
   "Be respectful and inclusive.",
@@ -15,7 +14,46 @@ const guidelines = [
   "Report unsafe or inappropriate behavior.",
 ];
 
+function getInitials(name = "") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
 export default function Main() {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadUser() {
+      try {
+        const res = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data.user ?? null);
+        } else {
+          setUser(null);
+        }
+      } catch {
+        if (active) setUser(null);
+      }
+    }
+
+    loadUser();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const initials = user ? getInitials(user.name) || "U" : "";
+
   return (
     <div className="skilltrade-guidelines">
       <header className="guidelines-header">
@@ -27,30 +65,32 @@ export default function Main() {
             <a href="/teach" className="nav-link">Teach a skill</a>
           </div>
 
-          <div className="header-actions">
-            <div className="points-toolbar" aria-label="Your skill points">
-              <span className="sparkle-icon" aria-hidden="true" />
-              <span className="points-count"><LivePoints /></span>
+          {user && (
+            <div className="header-actions">
+              <div className="points-toolbar" aria-label="Your skill points">
+                <span className="sparkle-icon" aria-hidden="true" />
+                <span className="points-count"><LivePoints /></span>
+              </div>
+
+              <button
+                className="notifications-button"
+                type="button"
+                aria-label="Notifications"
+                title="Notifications"
+              >
+                <span className="bell-icon" aria-hidden="true" />
+              </button>
+
+              <button
+                className="profile-button"
+                type="button"
+                aria-label="Profile"
+                title="Profile"
+              >
+                <span className="profile-initials">{initials}</span>
+              </button>
             </div>
-
-            <button
-              className="notifications-button"
-              type="button"
-              aria-label="Notifications"
-              title="Notifications"
-            >
-              <span className="bell-icon" aria-hidden="true" />
-            </button>
-
-            <button
-              className="profile-button"
-              type="button"
-              aria-label="Profile"
-              title="Profile"
-            >
-              <span className="profile-initials">SM</span>
-            </button>
-          </div>
+          )}
         </nav>
       </header>
 
