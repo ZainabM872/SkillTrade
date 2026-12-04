@@ -44,7 +44,7 @@ function createBookingRoutes({ pool, authenticate, isProtectedWrite }) {
     [listing.teacher_id, date, listing.timezone, listing.duration_minutes, listing.listing_id, userId, excludeSession]);
     return result.rows;
   }
-  const sessionQuery = `SELECT s.*, l.title, c.name AS category, teacher.name AS teacher_name, learner.name AS learner_name,
+  const sessionQuery = `SELECT s.*, l.title, l.image_url, l.category_id, c.name AS category, teacher.name AS teacher_name, learner.name AS learner_name,
     location.location_name, coalesce(s.meeting_instructions,location.meeting_instructions) AS instructions,
     CASE WHEN coalesce(teacher_settings.show_reliability,true) THEN teacher_stats.reliability END AS teacher_reliability,
     CASE WHEN coalesce(learner_settings.show_reliability,true) THEN learner_stats.reliability END AS learner_reliability,
