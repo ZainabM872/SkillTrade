@@ -375,3 +375,9 @@
     padding: 20px 16px 20px;
   }
 }
+
+.required {
+  margin-left: 3px;
+  color: #e5484d;
+  font-weight: 700;
+}
