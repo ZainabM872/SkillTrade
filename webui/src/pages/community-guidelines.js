@@ -120,16 +120,13 @@ export default function Main() {
             Back to Sign Up
           </Link>
 
-          <a
-            href="mailto:"
+          <Link
+            to="/contact-support"
+            state={{ topic: "Safety" }}
             className="guidelines-action"
-            onClick={(event) => {
-              event.preventDefault();
-              alert("Please connect this action to your team's reporting contact.");
-            }}
           >
             Report a concern
-          </a>
+          </Link>
         </div>
       </main>
     </div>
