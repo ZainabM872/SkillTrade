@@ -1,14 +1,49 @@
-import LivePoints from "../components/LivePoints";
-
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import LivePoints from "../components/LivePoints";
 import "../styles/reset-password.css";
+
+function getInitials(name = "") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
 
 export default function ResetPassword() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [user, setUser] = useState(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadUser() {
+      try {
+        const res = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data.user ?? null);
+        } else {
+          setUser(null);
+        }
+      } catch {
+        if (active) setUser(null);
+      }
+    }
+
+    loadUser();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -28,6 +63,8 @@ export default function ResetPassword() {
     setIsSubmitting(false);
   }
 
+  const initials = user ? getInitials(user.name) || "U" : "";
+
   return (
     <div className="reset-page">
       <header className="reset-header">
@@ -45,20 +82,24 @@ export default function ResetPassword() {
             <NavLink to="/teach">Teach a skill</NavLink>
           </nav>
 
-          <div className="reset-header-actions">
-            <Link className="reset-points" to="/profile">
-              <span aria-hidden="true">✦</span>
-              <span><LivePoints /></span>
-            </Link>
+          {user && (
+            <div className="reset-header-actions">
+              <Link className="reset-points" to="/profile">
+                <span aria-hidden="true">✦</span>
+                <span>
+                  <LivePoints />
+                </span>
+              </Link>
 
-            <Link
-              className="reset-avatar"
-              to="/profile"
-              aria-label="Go to your profile"
-            >
-              SM
-            </Link>
-          </div>
+              <Link
+                className="reset-avatar"
+                to="/profile"
+                aria-label="Go to your profile"
+              >
+                {initials}
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -112,11 +153,7 @@ export default function ResetPassword() {
               </button>
 
               {message && (
-                <p
-                  className="reset-message"
-                  role="status"
-                  aria-live="polite"
-                >
+                <p className="reset-message" role="status" aria-live="polite">
                   {message}
                 </p>
               )}
@@ -131,8 +168,7 @@ export default function ResetPassword() {
             </Link>
 
             <p className="reset-help-text">
-              Need help?{" "}
-              <Link to="/help">Visit our Help page</Link>.
+              Need help? <Link to="/help">Visit our Help page</Link>.
             </p>
           </div>
         </section>
