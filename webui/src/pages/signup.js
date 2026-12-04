@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import RequiredAsterisk from "../components/RequiredAsterisk";
 import "../styles/signup.css";
 
 export default function Signup() {
@@ -96,7 +97,7 @@ export default function Signup() {
             <form onSubmit={handleSubmit}>
               <label className="full-name" htmlFor="fullName">
                 Full name
-                <span className="required">*</span>
+                <RequiredAsterisk />
               </label>
               <div className="full-name-field">
                 <input
