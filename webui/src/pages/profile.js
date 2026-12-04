@@ -1,5 +1,6 @@
 import ReceivedReviews from '../components/ReceivedReviews';
 import TeachingSkills from '../components/TeachingSkills';
+import LearningGoals from '../components/LearningGoals';
 import ReliabilityBadge from '../components/ReliabilityBadge';
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -110,27 +111,6 @@ export default function Main() {
               <TeachingSkills />
             </section>
 
-            <section className="learning-section">
-              <h2 className="content-heading">Skills I want to learn</h2>
-              <div className="learning-card">
-                <div className="learning-tags">
-                  <span className="learning-tag">🎸 Guitar</span>
-                  <span className="learning-tag">🇰🇷 Korean</span>
-                </div>
-                <p className="learning-description">
-                  Stay curious. Your next skill is waiting.
-                </p>
-                <div className="learning-links">
-                  <Link to="/meeting-location" className="text-link">
-                    Preview a guitar meeting location →
-                  </Link>
-                  <Link to="/explore" className="text-link">
-                    Explore skills →
-                  </Link>
-                </div>
-              </div>
-            </section>
-
             <section className="activity-section">
               <h2 className="content-heading">Your activity</h2>
               <div className="activity-grid">
@@ -154,6 +134,8 @@ export default function Main() {
                 View your sessions →
               </Link>
             </section>
+
+            <LearningGoals />
           </div>
         </div>
       </main>
