@@ -44,7 +44,10 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit}>
-      <label htmlFor="intro-email">Email address</label>
+      <label htmlFor="intro-email">
+        Email address
+        <span className="required" aria-hidden="true">*</span>
+      </label>
       <input
         id="intro-email"
         name="email"
@@ -54,7 +57,10 @@ export function LoginForm() {
         autoComplete="email"
         required
       />
-      <label htmlFor="intro-password">Password</label>
+      <label htmlFor="intro-password">
+        Password
+        <span className="required" aria-hidden="true">*</span>
+      </label>
       <div className="password-field">
         <input
           id="intro-password"

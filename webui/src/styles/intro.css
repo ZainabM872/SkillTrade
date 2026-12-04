@@ -765,3 +765,9 @@
     transition: none !important;
   }
 }
+
+.required {
+  margin-left: 3px;
+  color: #e5484d;
+  font-weight: 700;
+}
