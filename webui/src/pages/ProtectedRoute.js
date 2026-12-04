@@ -51,7 +51,7 @@ export default function ProtectedRoute({ children }) {
     return () => {
       active = false;
     };
-  }, [location.pathname]);
+  }, [location.pathname], status);
 
   if (status === "loading") {
     return <div className="auth-loading">Checking session...</div>;
