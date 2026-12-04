@@ -8,6 +8,7 @@ const { createPointRoutes } = require('./points/routes');
 const { createCommunityRoutes } = require('./community/routes');
 const { createRatingRoutes } = require('./ratings/routes');
 const { createRatingSessionRoutes } = require('./ratings/sessions');
+const { createGoalRoutes } = require('./goals/routes');
 const { createAuthRoutes, isProtectedWrite } = require('./auth/routes');
 
 const useSsl = ['require','verify-full'].includes(process.env.PGSSLMODE);
@@ -335,6 +336,7 @@ const handlePointRequest = createPointRoutes({ pool, authenticate, isProtectedWr
 const handleCommunityRequest = createCommunityRoutes({ pool, authenticate, isProtectedWrite });
 const handleRatingRequest = createRatingRoutes({ pool, authenticate, isProtectedWrite });
 const handleRatingSessionRequest = createRatingSessionRoutes({ pool, authenticate });
+const handleGoalRequest = createGoalRoutes({ pool, authenticate, isProtectedWrite });
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
@@ -349,6 +351,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (await handleAuthRequest(req, res, url.pathname)) return;
+  if (await handleGoalRequest(req, res, url.pathname)) return;
   if (await handleRatingSessionRequest(req, res, url.pathname)) return;
   if (await handleRatingRequest(req, res, url.pathname)) return;
   if (await handleCommunityRequest(req, res, url.pathname)) return;
