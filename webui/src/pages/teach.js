@@ -2,7 +2,8 @@ import { useState, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import styles from '../styles/teach.module.css';
 import NavBar from '../components/NavBar';
-
+import '../styles/required.css';
+import RequiredAsterisk from '../components/RequiredAsterisk';
 // Temporary data (replace with backend response)
 const MOCK_CURRENT_USER = { id: 'usr_001', name: 'Sara Moon' };
 
@@ -86,11 +87,7 @@ function Field({ id, label, required = false, error, children }) {
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
         {label}
-        {required && (
-          <span className={styles.required} aria-hidden="true">
-            *
-          </span>
-        )}
+        {required && <RequiredAsterisk />}
       </label>
       {children}
       {error && (

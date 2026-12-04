@@ -385,9 +385,3 @@
   line-height: 1.5;
   color: var(--teach-muted);
 }
-
-.required {
-  margin-left: 3px;
-  color: #e5484d;
-  font-weight: 700;
-}
