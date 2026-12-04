@@ -754,3 +754,31 @@
 .profile-teaching-listings .skill-title,.profile-teaching-listings .skill-tags {overflow-wrap:anywhere;}
 
 .profile-page .profile-teaching-empty { margin:16px 0 0; color:var(--profile-muted); font-size:14px; line-height:1.6; }
+
+.skill-listing {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.skill-illustration {
+  position: relative;
+  flex: 0 0 180px;
+  width: 180px;
+  height: 130px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.skill-details {
+  flex: 1;
+  min-width: 0;
+}
+.skill-illustration-img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
