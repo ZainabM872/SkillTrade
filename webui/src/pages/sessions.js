@@ -2,8 +2,6 @@ import { fetchSessions } from '../services/sessions';
 import { useEffect, useMemo, useState } from 'react';
 import styles from '../styles/sessions.module.css';
 import NavBar from '../components/NavBar';
-import greyCircle from '../styles/icons/Ellipse-1.svg'; // change to your file names
-import whiteCircle from '../styles/icons/Ellipse.svg';
 import { useNavigate } from 'react-router-dom';
 
 const TIME_FILTERS = [
@@ -140,7 +138,7 @@ function CategoryThumb({ session }) {
 }
 
 function SessionCard({ session, onView }) {
-  const { title, icon, role, status, startsAt, endsAt, location, category } = session;
+  const { title, role, status, startsAt, endsAt, location } = session;
   return (
     <article className={styles.card}>
       <CategoryThumb session={session} />
