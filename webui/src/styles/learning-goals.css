@@ -211,6 +211,50 @@
   font-size: 13px;
 }
 
+.goal-progress-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.goal-progress-form label {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.goal-progress-form input {
+  width: 75px;
+  padding: 10px;
+  border: 1px solid var(--profile-border);
+  border-radius: 7px;
+  font: inherit;
+}
+
+.goal-progress-form input:focus {
+  border-color: var(--profile-purple);
+  outline: 2px solid var(--profile-purple-light);
+}
+
+.goal-progress-form .goal-progress-button {
+  margin-top: 0;
+}
+
+.goal-error {
+  color: #a12622;
+  background: #fff3f2;
+  border: 1px solid #f1c4c0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.goal-card button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 @media (max-width: 650px) {
   .goals-grid {
     grid-template-columns: 1fr;
