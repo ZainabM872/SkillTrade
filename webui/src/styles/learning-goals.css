@@ -1,6 +1,7 @@
 
 .goals-section {
   margin-bottom: 35px;
+  grid-column: 1 / -1;
 }
 
 .goals-heading {

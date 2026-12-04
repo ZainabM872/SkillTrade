@@ -1,44 +1,114 @@
-
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import "../styles/learning-goals.css";
+
+
+
+async function goalRequest(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.method && options.method !== "GET"
+        ? { "X-SkillTrade-Request": "1" }
+        : {}),
+      ...options.headers,
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || "Could not load or update learning goals. Please try again.");
+  }
+  return data;
+}
 
 export default function LearningGoals() {
   const [goals, setGoals] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
-  const [target, setTarget] = useState(5);
+  const [progressDrafts, setProgressDrafts] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [busyGoalId, setBusyGoalId] = useState(null);
+  const [error, setError] = useState("");
 
-  function handleCreateGoal(e) {
+  useEffect(() => {
+    const controller = new AbortController();
+    goalRequest("/api/goals", { signal: controller.signal })
+      .then(({ goals: savedGoals }) => {
+        setGoals(savedGoals);
+        setProgressDrafts(Object.fromEntries(
+          savedGoals.map((goal) => [goal.goal_id, String(goal.progress_percent)])
+        ));
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) setError(requestError.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  async function createGoal(e) {
     e.preventDefault();
-
-    const newGoal = {
-      id: crypto.randomUUID(),
-      title: title.trim(),
-      target: Number(target),
-      completed: 0,
-    };
-
-    setGoals((prev) => [...prev, newGoal]);
-    setTitle("");
-    setTarget(5);
-    setShowForm(false);
+    setSaving(true);
+    setError("");
+    try {
+      const { goal } = await goalRequest("/api/goals", {
+        method: "POST",
+        body: JSON.stringify({ title }),
+      });
+      setGoals((prev) => [goal, ...prev]);
+      setProgressDrafts((prev) => ({ ...prev, [goal.goal_id]: "0" }));
+      setTitle("");
+      setShowForm(false);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function updateProgress(id) {
-    setGoals((prev) =>
-      prev.map((goal) =>
-        goal.id === id
-          ? {
-              ...goal,
-              completed: Math.min(goal.completed + 1, goal.target),
-            }
-          : goal
-      )
-    );
+  async function updateProgress(e, goal) {
+    e.preventDefault();
+    setBusyGoalId(goal.goal_id);
+    setError("");
+    try {
+      const { goal: updatedGoal } = await goalRequest(
+        `/api/goals/${goal.goal_id}/progress`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            progressPercent: Number(progressDrafts[goal.goal_id]),
+          }),
+        }
+      );
+      setGoals((prev) => prev.map((item) =>
+        item.goal_id === goal.goal_id ? updatedGoal : item
+      ));
+      setProgressDrafts((prev) => ({
+        ...prev,
+        [goal.goal_id]: String(updatedGoal.progress_percent),
+      }));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusyGoalId(null);
+    }
   }
 
-  function deleteGoal(id) {
-    setGoals((prev) => prev.filter((goal) => goal.id !== id));
+  async function deleteGoal(goalId) {
+    setBusyGoalId(goalId);
+    setError("");
+    try {
+      await goalRequest(`/api/goals/${goalId}`, { method: "DELETE" });
+      setGoals((prev) => prev.filter((goal) => goal.goal_id !== goalId));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusyGoalId(null);
+    }
   }
 
   return (
@@ -50,18 +120,17 @@ export default function LearningGoals() {
             Set goals and track your learning progress.
           </p>
         </div>
-
         <button
           type="button"
           className="goal-add-button"
-          onClick={() => setShowForm(!showForm)}
+          onClick={() => setShowForm((visible) => !visible)}
         >
           {showForm ? "Cancel" : "+ Add Goal"}
         </button>
       </div>
 
       {showForm && (
-        <form className="goal-form" onSubmit={handleCreateGoal}>
+        <form className="goal-form" onSubmit={createGoal}>
           <label htmlFor="goal-title">What do you want to learn?</label>
           <input
             id="goal-title"
@@ -69,28 +138,20 @@ export default function LearningGoals() {
             placeholder="e.g. Learn Spanish"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            maxLength={100}
+            maxLength={160}
             required
           />
-
-          <label htmlFor="goal-target">Target number of sessions</label>
-          <input
-            id="goal-target"
-            type="number"
-            min="1"
-            max="1000"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            required
-          />
-
-          <button type="submit" className="goal-save-button">
-            Create Goal
+          <button type="submit" className="goal-save-button" disabled={saving}>
+            {saving ? "Creating..." : "Create Goal"}
           </button>
         </form>
       )}
 
-      {goals.length === 0 ? (
+      {error && <p className="goal-error" role="alert">{error}</p>}
+
+      {loading ? (
+        <p>Loading your learning goals...</p>
+      ) : goals.length === 0 ? (
         <div className="goals-empty">
           <span className="goals-empty-icon">🎯</span>
           <h3>No learning goals yet</h3>
@@ -102,19 +163,18 @@ export default function LearningGoals() {
       ) : (
         <div className="goals-grid">
           {goals.map((goal) => {
-            const percentage = Math.round(
-              (goal.completed / goal.target) * 100
-            );
-            const isComplete = goal.completed >= goal.target;
-
+            const percentage = goal.progress_percent;
+            const isComplete = percentage === 100;
+            const isBusy = busyGoalId === goal.goal_id;
             return (
-              <article className="goal-card" key={goal.id}>
+              <article className="goal-card" key={goal.goal_id}>
                 <div className="goal-card-heading">
                   <h3>{goal.title}</h3>
                   <button
                     type="button"
                     className="goal-delete-button"
-                    onClick={() => deleteGoal(goal.id)}
+                    onClick={() => deleteGoal(goal.goal_id)}
+                    disabled={isBusy}
                     aria-label={`Delete ${goal.title} goal`}
                   >
                     ×
@@ -124,21 +184,17 @@ export default function LearningGoals() {
                 <span className={`goal-status ${isComplete ? "complete" : ""}`}>
                   {isComplete ? "Completed" : "In progress"}
                 </span>
-
                 <div className="goal-progress-info">
-                  <span>
-                    {goal.completed} of {goal.target} sessions
-                  </span>
+                  <span>Progress</span>
                   <strong>{percentage}%</strong>
                 </div>
-
                 <div
                   className="goal-progress-track"
                   role="progressbar"
                   aria-label={`${goal.title} progress`}
-                  aria-valuenow={goal.completed}
+                  aria-valuenow={percentage}
                   aria-valuemin={0}
-                  aria-valuemax={goal.target}
+                  aria-valuemax={100}
                 >
                   <div
                     className="goal-progress-fill"
@@ -146,15 +202,34 @@ export default function LearningGoals() {
                   />
                 </div>
 
-                {!isComplete && (
+                <form
+                  className="goal-progress-form"
+                  onSubmit={(e) => updateProgress(e, goal)}
+                >
+                  <label htmlFor={`goal-progress-${goal.goal_id}`}>
+                    Update progress (%)
+                  </label>
+                  <input
+                    id={`goal-progress-${goal.goal_id}`}
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    required
+                    value={progressDrafts[goal.goal_id] ?? percentage}
+                    onChange={(e) => setProgressDrafts((prev) => ({
+                      ...prev,
+                      [goal.goal_id]: e.target.value,
+                    }))}
+                  />
                   <button
-                    type="button"
+                    type="submit"
                     className="goal-progress-button"
-                    onClick={() => updateProgress(goal.id)}
+                    disabled={isBusy}
                   >
-                    + Update Progress
+                    {isBusy ? "Saving..." : "Save Progress"}
                   </button>
-                )}
+                </form>
               </article>
             );
           })}
