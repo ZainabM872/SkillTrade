@@ -92,16 +92,24 @@ test('cancellation notifications link to the affected session',async()=>{
 test('booking saves the selected real slot and opens its database session', async () => {
   realBooking();
   flow('/booking?listing=7');
-const timeGrid = screen.getByLabelText('Available session times');
-const slotButton = await waitFor(() => {
-  const btns = timeGrid.querySelectorAll('button');
-  expect(btns.length).toBeGreaterThan(0);
-  return btns[0];
-});
-userEvent.click(slotButton);
-  userEvent.click(screen.getByRole('button', { name: 'Request session' }));
-  userEvent.click(screen.getByRole('button', { name: 'Send request' }));
-expect(await screen.findByRole('button', { name: /I[’']ve arrived/i })).toBeInTheDocument();
+  const timeGrid = screen.getByLabelText('Available session times');
+  const slotButton = await waitFor(() => {
+    const btns = timeGrid.querySelectorAll('button');
+    expect(btns.length).toBeGreaterThan(0);
+    return btns[0];
+  });
+  fireEvent.click(slotButton);
+  fireEvent.click(screen.getByRole('button', { name: 'Request session' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+
+  await waitFor(() => {
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/sessions',
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  expect(await screen.findByRole('button', { name: /I[’']ve arrived/i })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Complete session & points' })).toHaveAttribute('href', '/session-started?sessionId=42');
 });
 test('in-person booking requires an approved place before sending',async()=>{

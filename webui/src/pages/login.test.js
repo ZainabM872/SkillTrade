@@ -15,7 +15,7 @@ function openForm() {
     </MemoryRouter>
   );
   fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: 'sam@example.com' } });
-  fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'my-password' } });
+  fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'my-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 }
 
@@ -37,7 +37,7 @@ test('wrong password stays on login and shows the server error', async () => {
   openForm();
   expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is incorrect.');
   expect(screen.queryByRole('heading', { name: 'Home' })).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Email address')).toHaveValue('sam@example.com');
+  expect(screen.getByLabelText(/Email address/i)).toHaveValue('sam@example.com');
   expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
 });
 

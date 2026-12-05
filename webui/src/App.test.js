@@ -45,19 +45,35 @@ test("renders every chapter and navigates with next, skip, dots and replay", () 
 });
 
 test("toggles password and logs in without retaining the password", async () => {
-  render(<MemoryRouter><Routes><Route path="/" element={<Intro />} /><Route path="/homepage" element={<h1>Demo home</h1>} /></Routes></MemoryRouter>);
-  const password = screen.getByLabelText("Password");
-  fireEvent.change(screen.getByLabelText("Email address"), {
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<Intro />} />
+        <Route path="/homepage" element={<h1>Demo home</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+  const skipButton = screen.queryByRole("button", { name: /skip intro/i });
+  if (skipButton) {
+    fireEvent.click(skipButton);
+  }
+
+  const password = screen.getByLabelText(/^password/i);
+  fireEvent.change(screen.getByLabelText(/email address/i), {
     target: { value: "test@example.com" },
   });
   fireEvent.change(password, { target: { value: "test-password" } });
-  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+
+  fireEvent.click(screen.getByRole("button", { name: /show password/i }));
   expect(password).toHaveAttribute("type", "text");
-  fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+
+  fireEvent.click(screen.getByRole("button", { name: /hide password/i }));
   expect(password).toHaveAttribute("type", "password");
-  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+
+  fireEvent.click(screen.getByRole("button", { name: /log in/i }));
   expect(await screen.findByRole("heading", { name: "Demo home" })).toBeInTheDocument();
-  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/^password/i)).not.toBeInTheDocument();
 });
 
 test("reveals chapters and cleans up observers and animation timers on unmount", () => {
