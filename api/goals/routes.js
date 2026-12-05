@@ -43,32 +43,81 @@ function createGoalRoutes({ pool, authenticate, isProtectedWrite }) {
   }
 
   // load this user's saved goals and their latest progress for the profile
-  async function populateGoals(user) {
-    const result = await pool.query(`SELECT g.goal_id, g.title, g.status, g.created_at,
-      coalesce(p.progress_percent, 0) AS progress_percent
-      FROM skilltrade.learning_goals g
-      LEFT JOIN skilltrade.current_goal_progress p ON p.goal_id=g.goal_id
-      WHERE g.user_id=$1
-      ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
-    return result.rows;
+  // New change: Must also pull goal progress, counts completed sessions where the goal owner was the learner and the session’s listing is linked to the goal
+  // percentage is calculated from this. 
+  // also display if the goal is calculated or not 
+  async function populateGoals(db, user) {
+    const result = await db.query(`SELECT g.goal_id, g.title, g.status, g.created_at, g.target_sessions,
+  (SELECT count(*)::int
+   FROM skilltrade.sessions s
+   WHERE s.learner_id = g.user_id
+     AND s.status = 'completed'
+     AND EXISTS (
+       SELECT 1
+       FROM skilltrade.learning_goal_listings gl
+       WHERE gl.goal_id = g.goal_id
+         AND gl.listing_id = s.listing_id
+     )
+  ) AS completed_sessions
+FROM skilltrade.learning_goals g
+WHERE g.user_id = $1
+ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
+    return result.rows.map((goal) => {
+  const completed = Number(goal.completed_sessions);
+  const target = Number(goal.target_sessions);
+
+  return {
+    ...goal,
+    progress_percent: Math.min(100, Math.floor((completed / target) * 100)),
+    status: goal.status === "archived"
+      ? "archived"
+      : completed >= target ? "completed" : "active",
+  };
+});
   }
 
   // create a goal for the signed-in user and start its progress history at 0%
+  // New change, goal creation now asks the user for target sessions and which listings they want to link their goal to 
   async function addGoal(client, req, user) {
-    const body = await readBody(req, ['title']);
-    if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
-      fail(400, 'Enter a goal title between 1 and 160 characters.');
-    }
+  const body = await readBody(req, ['title', 'targetSessions', 'listingIds']);
 
-    const created = await client.query(`INSERT INTO skilltrade.learning_goals (user_id, title)
-      VALUES ($1, $2)
-      RETURNING goal_id, title, status, created_at`,
-    [user.userId, body.title.trim()]);
-    const goal = created.rows[0];
-    await client.query(`INSERT INTO skilltrade.goal_progress (goal_id, progress_percent)
-      VALUES ($1, 0)`, [goal.goal_id]);
-    return { ...goal, progress_percent: 0 };
+  if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
+    fail(400, 'Enter a goal title between 1 and 160 characters.');
   }
+  if (!Number.isSafeInteger(body.targetSessions)
+    || body.targetSessions < 1 || body.targetSessions > 2147483647) {
+    fail(400, 'Choose a whole-number session target greater than zero.');
+  }
+  if (!Array.isArray(body.listingIds) || body.listingIds.length === 0
+    || body.listingIds.length > 100 || body.listingIds.some(id => !validId(id))
+    || new Set(body.listingIds).size !== body.listingIds.length) {
+    fail(400, 'Choose one or more active listings for this goal.');
+  }
+
+  const activeListings = await client.query(`SELECT l.listing_id
+    FROM skilltrade.skill_listings l
+    JOIN skilltrade.users teacher ON teacher.user_id=l.teacher_id
+    WHERE l.listing_id=ANY($1::bigint[]) AND l.status='active'
+      AND teacher.account_status='active'
+    FOR SHARE OF l`, [body.listingIds]);
+  if (activeListings.rows.length !== body.listingIds.length) {
+    fail(400, 'One or more selected listings are no longer active. Refresh and choose again.');
+  }
+
+  const created = await client.query(`INSERT INTO skilltrade.learning_goals
+      (user_id, title, target_sessions)
+    VALUES ($1, $2, $3)
+    RETURNING goal_id`,
+  [user.userId, body.title.trim(), body.targetSessions]);
+
+  const goalId = created.rows[0].goal_id;
+  await client.query(`INSERT INTO skilltrade.learning_goal_listings (goal_id, listing_id)
+    SELECT $1, listing_id FROM unnest($2::bigint[]) AS selected(listing_id)`,
+  [goalId, body.listingIds]);
+
+  return (await populateGoals(client, user))
+    .find(goal => goal.goal_id === goalId);
+}
 
   // save a new percentage in the history instead of replacing the previous update
   async function updateProgress(client, goalId, req, user) {
@@ -139,18 +188,16 @@ function createGoalRoutes({ pool, authenticate, isProtectedWrite }) {
     let transaction = false;
     try {
       const user = await authenticate(req);
-      // don't trust a user ID from the request body; use the verified login instead
       if (!user || !validId(user.userId)) fail(401, 'Please log in to manage learning goals.');
       if (req.method !== 'GET' && !isProtectedWrite(req)) {
         fail(403, 'Submit this request from SkillTrade.');
       }
 
       if (req.method === 'GET') {
-        send(res, 200, { goals: await populateGoals(user) });
+        send(res, 200, { goals: await populateGoals(pool, user) });
         return true;
       }
 
-      // group database writes in a transaction so partial changes are rolled back
       client = await pool.connect();
       await client.query('BEGIN');
       transaction = true;
