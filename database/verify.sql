@@ -10,7 +10,7 @@ BEGIN
  ('locations',2),('skill_listings',3),('listing_tags',4),('listing_locations',3),
  ('availability_intervals',2),('sessions',3),('attendance',6),
  ('session_changes',2),('notifications',2),('point_transactions',4),
- ('reviews',2),('learning_goals',2),('goal_progress',2),('messages',2),
+ ('reviews',2),('learning_goals',2),('learning_goal_listings',2),('goal_progress',2),('messages',2),
  ('reports',2),('moderation_actions',2),('platform_settings',2)
  ) AS expected(table_name,row_count)
  LOOP
@@ -20,8 +20,8 @@ BEGIN
   END IF;
  END LOOP;
  IF (SELECT count(*) FROM information_schema.tables
-     WHERE table_schema='skilltrade' AND table_type='BASE TABLE') <> 22 THEN
-  RAISE EXCEPTION 'Expected 22 base tables';
+    WHERE table_schema='skilltrade' AND table_type='BASE TABLE') <> 23 THEN
+  RAISE EXCEPTION 'Expected 23 base tables';
  END IF;
  IF EXISTS(SELECT 1 FROM point_balance_audit WHERE point_balance <> ledger_balance) THEN
   RAISE EXCEPTION 'Stored balances differ from the ledger';

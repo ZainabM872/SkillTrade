@@ -127,6 +127,10 @@ INSERT INTO notifications (user_id, session_id, type, message, scheduled_at) VAL
  INSERT INTO learning_goals(goal_id,user_id,listing_id,title,description,status) VALUES
  (1,1,2,'Play a simple song','Practice three basic chords.','active'),
  (2,2,1,'Use manual camera settings','Learn exposure and composition.','completed');
+ INSERT INTO learning_goal_listings (goal_id, listing_id) -- add the listing to goal links to the new table 
+    SELECT goal_id, listing_id
+    FROM learning_goals
+    WHERE listing_id IS NOT NULL;
  INSERT INTO goal_progress(progress_id,goal_id,session_id,progress_percent,note,recorded_at) VALUES
  (1,1,NULL,25,'Practised two chords at home.',now()-interval '1 day'),
  (2,2,1,100,'Completed the photography session.',now()-interval '2 days');
