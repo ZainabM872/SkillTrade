@@ -4,9 +4,18 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { LoginForm } from './intro';
 
 function openForm() {
-  render(<MemoryRouter><Routes><Route path="/" element={<LoginForm />} /><Route path="/homepage" element={<h1>Home</h1>} /><Route path="/moderation" element={<h1>Moderation</h1>} /><Route path="/administration" element={<h1>Administration</h1>} /></Routes></MemoryRouter>);
-  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'my-password' } });
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<LoginForm />} />
+        <Route path="/homepage" element={<h1>Home</h1>} />
+        <Route path="/moderation" element={<h1>Moderation</h1>} />
+        <Route path="/administration" element={<h1>Administration</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
+  fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: 'sam@example.com' } });
+  fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'my-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 }
 
