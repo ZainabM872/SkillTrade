@@ -105,48 +105,85 @@ function createGoalRoutes({ pool, authenticate, isProtectedWrite }) {
     return result.rows;
   }
 
+  async function readGoalInput(req) {
+    const body = await readBody(req, ['title', 'targetSessions', 'listingIds']);
+    if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
+      fail(400, 'Enter a goal title between 1 and 160 characters.');
+    }
+    if (!Number.isSafeInteger(body.targetSessions)
+      || body.targetSessions < 1 || body.targetSessions > 2147483647) {
+      fail(400, 'Choose a whole-number session target greater than zero.');
+    }
+    if (!Array.isArray(body.listingIds) || body.listingIds.length === 0
+      || body.listingIds.some(id => !validId(id))
+      || new Set(body.listingIds).size !== body.listingIds.length) {
+      fail(400, 'Choose one or more active listings for this goal.');
+    }
+
+    return {
+      title: body.title.trim(),
+      targetSessions: body.targetSessions,
+      listingIds: body.listingIds,
+    };
+  }
+
+  async function validateSelectedListings(client, listingIds, user) {
+    const activeListings = await client.query(`SELECT l.listing_id
+      FROM skilltrade.skill_listings l
+      JOIN skilltrade.users teacher ON teacher.user_id=l.teacher_id
+      WHERE l.listing_id=ANY($1::bigint[]) AND l.status='active'
+        AND teacher.account_status='active'
+        AND l.teacher_id <> $2
+      FOR SHARE OF l`, [listingIds, user.userId]);
+    if (activeListings.rows.length !== listingIds.length) {
+      fail(400, 'Choose active listings owned by someone else.');
+    }
+  }
+
+  async function replaceGoalListings(client, goalId, listingIds) {
+    await client.query(
+      'DELETE FROM skilltrade.learning_goal_listings WHERE goal_id=$1',
+      [goalId]
+    );
+    await client.query(`INSERT INTO skilltrade.learning_goal_listings (goal_id, listing_id)
+      SELECT $1, listing_id FROM unnest($2::bigint[]) AS selected(listing_id)`,
+    [goalId, listingIds]);
+  }
+
   // create a goal and link its selected active listings in the same transaction
   async function addGoal(client, req, user) {
-  const body = await readBody(req, ['title', 'targetSessions', 'listingIds']);
+    const goal = await readGoalInput(req);
+    await validateSelectedListings(client, goal.listingIds, user);
 
-  if (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 160) {
-    fail(400, 'Enter a goal title between 1 and 160 characters.');
-  }
-  if (!Number.isSafeInteger(body.targetSessions)
-    || body.targetSessions < 1 || body.targetSessions > 2147483647) {
-    fail(400, 'Choose a whole-number session target greater than zero.');
-  }
-  if (!Array.isArray(body.listingIds) || body.listingIds.length === 0
-    || body.listingIds.some(id => !validId(id))
-    || new Set(body.listingIds).size !== body.listingIds.length) {
-    fail(400, 'Choose one or more active listings for this goal.');
-  }
+    const created = await client.query(`INSERT INTO skilltrade.learning_goals
+        (user_id, title, target_sessions)
+      VALUES ($1, $2, $3)
+      RETURNING goal_id`,
+    [user.userId, goal.title, goal.targetSessions]);
 
-  const activeListings = await client.query(`SELECT l.listing_id
-    FROM skilltrade.skill_listings l
-    JOIN skilltrade.users teacher ON teacher.user_id=l.teacher_id
-    WHERE l.listing_id=ANY($1::bigint[]) AND l.status='active'
-      AND teacher.account_status='active'
-    AND l.teacher_id <> $2
-    FOR SHARE OF l`, [body.listingIds, user.userId]);
-  if (activeListings.rows.length !== body.listingIds.length) {
-  fail(400, 'Choose active listings owned by someone else.');
+    const goalId = created.rows[0].goal_id;
+    await replaceGoalListings(client, goalId, goal.listingIds);
+
+    return (await populateGoals(client, user))
+      .find(savedGoal => savedGoal.goal_id === goalId);
   }
 
-  const created = await client.query(`INSERT INTO skilltrade.learning_goals
-      (user_id, title, target_sessions)
-    VALUES ($1, $2, $3)
-    RETURNING goal_id`,
-  [user.userId, body.title.trim(), body.targetSessions]);
+  async function updateGoal(client, req, goalId, user) {
+    const goal = await readGoalInput(req);
+    const found = await client.query(`SELECT goal_id FROM skilltrade.learning_goals
+      WHERE goal_id=$1 AND user_id=$2 FOR UPDATE`, [goalId, user.userId]);
+    if (!found.rows.length) fail(404, 'Goal not found.');
 
-  const goalId = created.rows[0].goal_id;
-  await client.query(`INSERT INTO skilltrade.learning_goal_listings (goal_id, listing_id)
-    SELECT $1, listing_id FROM unnest($2::bigint[]) AS selected(listing_id)`,
-  [goalId, body.listingIds]);
+    await validateSelectedListings(client, goal.listingIds, user);
+    await client.query(`UPDATE skilltrade.learning_goals
+      SET title=$3, target_sessions=$4
+      WHERE goal_id=$1 AND user_id=$2`,
+    [goalId, user.userId, goal.title, goal.targetSessions]);
+    await replaceGoalListings(client, goalId, goal.listingIds);
 
-  return (await populateGoals(client, user))
-    .find(goal => goal.goal_id === goalId);
-}
+    return (await populateGoals(client, user))
+      .find(savedGoal => String(savedGoal.goal_id) === String(goalId));
+  }
 
   // remove the saved progress rows first, then delete the goal they belong to
   async function deleteGoal(client, goalId, user) {
@@ -169,7 +206,7 @@ function createGoalRoutes({ pool, authenticate, isProtectedWrite }) {
     // choose which HTTP methods are allowed for each goal URL
     const allowedMethods = goalListingsPath
       ? 'GET'
-      : pathname === '/api/goals' ? 'GET, POST' : 'DELETE';
+      : pathname === '/api/goals' ? 'GET, POST' : 'DELETE, PATCH';
     if (!allowedMethods.split(', ').includes(req.method)) {
       res.setHeader('Allow', allowedMethods);
       send(res, 405, { error: `Use ${allowedMethods} for this action.` });
@@ -209,6 +246,8 @@ function createGoalRoutes({ pool, authenticate, isProtectedWrite }) {
       // send the request to the matching action function
       if (req.method === 'POST' && pathname === '/api/goals') {
         data = { goal: await addGoal(client, req, user) };
+      } else if (req.method === 'PATCH') {
+        data = { goal: await updateGoal(client, req, goalId, user) };
       } else {
         await deleteGoal(client, goalId, user);
         data = { message: 'Goal deleted.' };

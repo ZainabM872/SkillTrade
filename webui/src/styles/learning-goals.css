@@ -203,10 +203,39 @@
   gap: 10px;
 }
 
+.goal-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .goal-card-heading h3 {
   font-size: 17px;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.goal-edit-button {
+  border: 1px solid var(--profile-purple);
+  border-radius: 7px;
+  padding: 6px 10px;
+  color: var(--profile-purple);
+  background: var(--profile-purple-light);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.goal-edit-button:hover,
+.goal-edit-button:focus-visible {
+  border-color: #4949d6;
+  color: #4949d6;
+}
+
+.goal-edit-button:focus-visible {
+  outline: 2px solid var(--profile-purple);
+  outline-offset: 2px;
 }
 
 .goal-delete-button {

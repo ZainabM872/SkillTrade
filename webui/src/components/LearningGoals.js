@@ -25,6 +25,7 @@ async function goalRequest(path, options = {}) {
 export default function LearningGoals() {
   const [goals, setGoals] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState(null);
   const [title, setTitle] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -65,25 +66,58 @@ export default function LearningGoals() {
     return () => controller.abort();
   }, []);
 
-  async function createGoal(e) {
+  function closeGoalForm() {
+    setShowForm(false);
+    setEditingGoalId(null);
+    setTitle("");
+    setTargetSessions("5");
+    setSelectedListingIds([]);
+    setListingSearch("");
+  }
+
+  function openCreateForm() {
+    closeGoalForm();
+    setShowForm(true);
+    setError("");
+  }
+
+  function openEditForm(goal) {
+    setShowForm(false);
+    setEditingGoalId(String(goal.goal_id));
+    setTitle(goal.title);
+    setTargetSessions(String(goal.target_sessions));
+    setSelectedListingIds(goal.listings
+      .map((listing) => String(listing.listing_id))
+      .filter((listingId) => listings.some(
+        (listing) => String(listing.listing_id) === listingId
+      )));
+    setListingSearch("");
+    setError("");
+  }
+
+  async function saveGoal(e) {
     e.preventDefault();
     setSaving(true);
     setError("");
+    const goalId = editingGoalId;
     try {
-      const { goal } = await goalRequest("/api/goals", {
-        method: "POST",
-        body: JSON.stringify({
-          title,
-          targetSessions: Number(targetSessions),
-          listingIds: selectedListingIds,
-        }),
-      });
-      setGoals((prev) => [goal, ...prev]);
-      setTitle("");
-      setTargetSessions("5");
-      setSelectedListingIds([]);
-      setListingSearch("");
-      setShowForm(false);
+      const { goal } = await goalRequest(
+        goalId ? `/api/goals/${goalId}` : "/api/goals",
+        {
+          method: goalId ? "PATCH" : "POST",
+          body: JSON.stringify({
+            title,
+            targetSessions: Number(targetSessions),
+            listingIds: selectedListingIds,
+          }),
+        }
+      );
+      setGoals((previous) => goalId
+        ? previous.map((savedGoal) => String(savedGoal.goal_id) === String(goal.goal_id)
+          ? goal
+          : savedGoal)
+        : [goal, ...previous]);
+      closeGoalForm();
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -105,6 +139,7 @@ export default function LearningGoals() {
   }
 
   const searchTerm = listingSearch.trim().toLowerCase();
+  const formOpen = showForm || editingGoalId !== null;
   const matchingListings = listings.filter((listing) =>
     `${listing.title} ${listing.teacher_name || ""} ${listing.category || ""}`
       .toLowerCase()
@@ -123,14 +158,14 @@ export default function LearningGoals() {
         <button
           type="button"
           className="goal-add-button"
-          onClick={() => setShowForm((visible) => !visible)}
+          onClick={() => formOpen ? closeGoalForm() : openCreateForm()}
         >
-          {showForm ? "Cancel" : "+ Add Goal"}
+          {formOpen ? "Cancel" : "+ Add Goal"}
         </button>
       </div>
 
-      {showForm && (
-        <form className="goal-form" onSubmit={createGoal}>
+      {formOpen && (
+        <form className="goal-form" onSubmit={saveGoal}>
           <label htmlFor="goal-title">What do you want to learn?</label>
           <input
             id="goal-title"
@@ -228,7 +263,8 @@ export default function LearningGoals() {
             className="goal-save-button"
             disabled={saving || listingsLoading || selectedListingIds.length === 0}
           >
-            {saving ? "Creating..." : "Create Goal"}
+            {saving ? (editingGoalId ? "Saving..." : "Creating...")
+              : editingGoalId ? "Save Changes" : "Create Goal"}
           </button>
         </form>
       )}
@@ -256,15 +292,26 @@ export default function LearningGoals() {
               <article className="goal-card" key={goal.goal_id}>
                 <div className="goal-card-heading">
                   <h3>{goal.title}</h3>
-                  <button
-                    type="button"
-                    className="goal-delete-button"
-                    onClick={() => deleteGoal(goal.goal_id)}
-                    disabled={isBusy}
-                    aria-label={`Delete ${goal.title} goal`}
-                  >
-                    ×
-                  </button>
+                  <div className="goal-card-actions">
+                    <button
+                      type="button"
+                      className="goal-edit-button"
+                      onClick={() => openEditForm(goal)}
+                      disabled={formOpen || isBusy || listingsLoading}
+                      aria-label={`Edit ${goal.title} goal`}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="goal-delete-button"
+                      onClick={() => deleteGoal(goal.goal_id)}
+                      disabled={formOpen || isBusy}
+                      aria-label={`Delete ${goal.title} goal`}
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
 
                 <span className={`goal-status ${isComplete ? "complete" : ""}`}>

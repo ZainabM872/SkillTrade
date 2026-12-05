@@ -84,6 +84,15 @@ async function startServer(t, { signedIn = true } = {}) {
             goals.set(goal.goal_id, goal);
             return { rows: [{ goal_id: goal.goal_id }] };
           }
+          if (statement.startsWith('UPDATE skilltrade.learning_goals')) {
+            const goal = goals.get(String(params[0]));
+            Object.assign(goal, { title: params[2], target_sessions: params[3] });
+            return { rows: [] };
+          }
+          if (statement.startsWith('DELETE FROM skilltrade.learning_goal_listings')) {
+            goals.get(String(params[0])).listingIds = [];
+            return { rows: [] };
+          }
           if (statement.startsWith('INSERT INTO skilltrade.learning_goal_listings')) {
             const goal = goals.get(String(params[0]));
             goal.listingIds = params[1];
@@ -194,6 +203,39 @@ test('goal creation rejects invalid targets and inactive listings', async (t) =>
     listingIds: ['14'],
   });
   assert.equal(ownListing.status, 400);
+});
+
+test('goal edits update title, target, listings, and derived progress', async (t) => {
+  const baseUrl = await startServer(t);
+  const created = await jsonRequest(`${baseUrl}/api/goals`, 'POST', {
+    title: 'Practice music',
+    targetSessions: 5,
+    listingIds: ['11', '12'],
+  });
+  const { goal: originalGoal } = await created.json();
+
+  const updated = await jsonRequest(`${baseUrl}/api/goals/${originalGoal.goal_id}`, 'PATCH', {
+    title: 'Practice piano',
+    targetSessions: 4,
+    listingIds: ['12', '13'],
+  });
+  assert.equal(updated.status, 200);
+  const { goal } = await updated.json();
+  assert.equal(goal.title, 'Practice piano');
+  assert.equal(goal.target_sessions, 4);
+  assert.equal(goal.completed_sessions, 2);
+  assert.equal(goal.progress_percent, 50);
+  assert.deepEqual(goal.listings.map((listing) => listing.title), [
+    'Music theory',
+    'Piano lessons',
+  ]);
+
+  const rejected = await jsonRequest(`${baseUrl}/api/goals/${goal.goal_id}`, 'PATCH', {
+    title: 'Practice piano',
+    targetSessions: 4,
+    listingIds: ['14'],
+  });
+  assert.equal(rejected.status, 400);
 });
 
 test('learning listings exclude listings owned by the signed-in user', async (t) => {
