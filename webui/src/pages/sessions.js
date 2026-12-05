@@ -2,8 +2,6 @@ import { fetchSessions } from '../services/sessions';
 import { useEffect, useMemo, useState } from 'react';
 import styles from '../styles/sessions.module.css';
 import NavBar from '../components/NavBar';
-import greyCircle from '../styles/icons/Ellipse-1.svg'; // change to your file names
-import whiteCircle from '../styles/icons/Ellipse.svg';
 import { useNavigate } from 'react-router-dom';
 
 const TIME_FILTERS = [
@@ -66,22 +64,84 @@ function FilterGroup({ label, options, value, onChange }) {
   );
 }
 
-function CategoryThumb({ icon, category }) {
+const CATEGORY_FALLBACK_IMAGES = {
+  music:
+    'https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=800&q=80',
+  art:
+    'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=800&q=80',
+  'sports & movement':
+    'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80',
+  sports:
+    'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=800&q=80',
+  'food & drink':
+    'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80',
+  food:
+    'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80',
+  languages:
+    'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80',
+  technology:
+    'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+  photography:
+    'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+};
+
+const CATEGORY_ID_FALLBACK_IMAGES = {
+  1: CATEGORY_FALLBACK_IMAGES.photography,
+  2: CATEGORY_FALLBACK_IMAGES.music,
+  3: CATEGORY_FALLBACK_IMAGES.art,
+  4: CATEGORY_FALLBACK_IMAGES['sports & movement'],
+  5: CATEGORY_FALLBACK_IMAGES['food & drink'],
+  6: CATEGORY_FALLBACK_IMAGES.languages,
+  7: CATEGORY_FALLBACK_IMAGES.technology,
+};
+
+const DEFAULT_SKILL_IMAGE =
+  'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=80';
+
+function getSessionImage(session) {
+  const url = typeof session?.imageUrl === 'string' ? session.imageUrl.trim() : '';
+  if (url) return url;
+
+  const key = (session?.category?.label || session?.category?.id || '')
+    .toString()
+    .trim()
+    .toLowerCase();
+  if (key && CATEGORY_FALLBACK_IMAGES[key]) return CATEGORY_FALLBACK_IMAGES[key];
+
+  if (
+    session?.categoryId != null &&
+    CATEGORY_ID_FALLBACK_IMAGES[Number(session.categoryId)]
+  ) {
+    return CATEGORY_ID_FALLBACK_IMAGES[Number(session.categoryId)];
+  }
+
+  return DEFAULT_SKILL_IMAGE;
+}
+
+function CategoryThumb({ session }) {
+  const src = getSessionImage(session);
   return (
-    <div className={styles.thumb}>
-      <img className={styles.thumbGrey} src={greyCircle} alt="" />
-      <img className={styles.thumbWhite} src={whiteCircle} alt="" />
-      {icon && <img className={styles.thumbIcon} src={icon} alt="" />}
-      <span className={styles.thumbLabel}>{category.label}</span>
+    <div className={styles.thumb} style={{ position: 'relative', overflow: 'hidden' }}>
+      <img
+        src={src}
+        alt=""
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          display: 'block',
+        }}
+      />
+      {session.icon && <img className={styles.thumbIcon} src={session.icon} alt="" />}
     </div>
   );
 }
 
 function SessionCard({ session, onView }) {
-  const { title, icon, role, status, startsAt, endsAt, location, category } = session;
+  const { title, role, status, startsAt, endsAt, location } = session;
   return (
     <article className={styles.card}>
-      <CategoryThumb icon={icon} category={category} />
+      <CategoryThumb session={session} />
 
       <div className={styles.cardBody}>
         <p className={styles.cardMeta}>

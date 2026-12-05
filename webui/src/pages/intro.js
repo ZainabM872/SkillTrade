@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import "../styles/intro.css";
 import { Link, useNavigate } from "react-router-dom";
+import RequiredAsterisk from "../components/RequiredAsterisk";
+import "../styles/required.css";
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -44,7 +46,10 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit}>
-      <label htmlFor="intro-email">Email address</label>
+      <label htmlFor="intro-email">
+        Email address
+        <RequiredAsterisk />
+      </label>
       <input
         id="intro-email"
         name="email"
@@ -54,7 +59,10 @@ export function LoginForm() {
         autoComplete="email"
         required
       />
-      <label htmlFor="intro-password">Password</label>
+      <label htmlFor="intro-password">
+        Password
+        <RequiredAsterisk />
+      </label>
       <div className="password-field">
         <input
           id="intro-password"

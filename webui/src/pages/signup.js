@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import RequiredAsterisk from "../components/RequiredAsterisk";
 import "../styles/signup.css";
 
 export default function Signup() {
@@ -96,6 +97,7 @@ export default function Signup() {
             <form onSubmit={handleSubmit}>
               <label className="full-name" htmlFor="fullName">
                 Full name
+                <RequiredAsterisk />
               </label>
               <div className="full-name-field">
                 <input
@@ -113,6 +115,7 @@ export default function Signup() {
 
               <label className="email-label" htmlFor="email">
                 Email address
+                <span className="required">*</span>
               </label>
               <div className="email-field">
                 <input
@@ -130,6 +133,7 @@ export default function Signup() {
 
               <label className="password-label" htmlFor="password">
                 Password
+                <span className="required">*</span>
               </label>
               <div className="password-field">
                 <input
@@ -146,11 +150,9 @@ export default function Signup() {
                 />
               </div>
 
-              <label
-                className="confirm-password"
-                htmlFor="confirmPassword"
-              >
+              <label className="confirm-password" htmlFor="confirmPassword">
                 Confirm password
+                <span className="required">*</span>
               </label>
               <div className="confirm-password-field">
                 <input
@@ -178,11 +180,9 @@ export default function Signup() {
                   required
                 />
 
-                <label
-                  className="guidelines-agreement"
-                  htmlFor="agreedToGuidelines"
-                >
+                <label className="guidelines-agreement" htmlFor="agreedToGuidelines">
                   I agree to the
+                  <span className="required">*</span>
                 </label>
 
                 <Link
