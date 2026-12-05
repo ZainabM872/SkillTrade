@@ -4,13 +4,16 @@
 
 Use PostgreSQL 18 and Docker Desktop with Docker Compose v2 or newer. Run the commands from the main project folder, where the Compose files are.
 
-- `database/schema.sql`: creates the 22 tables, their relationships, checks, indexes, triggers and four views.
+- `database/schema.sql`: creates the 23 tables, their relationships, checks, indexes, triggers and four views.
+- `api/goals/schema.sql`: upgrades an existing database for session-based learning goals.
 - `database/seed.sql`: adds sample data for the tables.
 - `database/verify.sql`: checks the data and a few database rules. It rolls back any changes it makes.
 - `compose.database.yaml`: runs just the database. The development and production files also use this setup.
 - `database/seng513-schema-pg-9.pdf`: PDF copy of these instructions.
 
 The database name is `skilltrade_db`, the user is `postgres`, and the schema is `skilltrade`. Run `schema.sql` first, then `seed.sql`, on an empty database. Each file runs in a transaction, so if a statement fails, its changes are rolled back.
+
+For an existing database, back it up and apply `api/goals/schema.sql` once. It adds the session target and listing-link table, then copies existing goal/listing links into the new table. The app’s database initialization scripts do not rerun on an already-initialized database.
 
 ## 1. Add a database password
 
@@ -40,9 +43,9 @@ docker compose -f compose.database.yaml exec -T db psql -U postgres -d skilltrad
   -v ON_ERROR_STOP=1 < database/verify.sql
 ```
 
-You should see `Schema and seed verification passed`. There should be 22 tables, five users, three listings, three sessions and four point transactions. Reviews, learning_goals, goal_progress, messages, reports, moderation_actions and platform_settings each have two rows. auth_tokens is left empty since we don't need sample login tokens.
+You should see `Schema and seed verification passed`. There should be 23 tables, five users, three listings, three sessions and four point transactions. Reviews, learning_goals, learning_goal_listings, goal_progress, messages, reports, moderation_actions and platform_settings each have two rows. auth_tokens is left empty since we don't need sample login tokens.
 
-Users 1, 2 and 3 receive 30 points each. Session 1 transfers 15 points from learner 2 to teacher 1. Final balances for users 1-5 are 45, 15, 30, 0 and 0, matching the ledger. Goal progress is 25% and 100%.
+Users 1, 2 and 3 receive 30 points each. Session 1 transfers 15 points from learner 2 to teacher 1. Final balances for users 1-5 are 45, 15, 30, 0 and 0, matching the ledger. The sample `goal_progress` rows are legacy history; the Profile now derives goal progress from completed learner sessions on linked listings.
 
 To run your own queries:
 

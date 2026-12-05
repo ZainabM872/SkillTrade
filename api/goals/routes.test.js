@@ -4,52 +4,96 @@ const http = require('node:http');
 const { createGoalRoutes } = require('./routes');
 
 async function startServer(t, { signedIn = true } = {}) {
+  const activeListings = [
+    { listing_id: '11', title: 'Guitar lessons', teacher_id: '8', teacher_name: 'Alex', category: 'Music' },
+    { listing_id: '12', title: 'Music theory', teacher_id: '9', teacher_name: 'Sam', category: 'Music' },
+    { listing_id: '13', title: 'Piano lessons', teacher_id: '10', teacher_name: 'Taylor', category: 'Music' },
+    { listing_id: '14', title: 'My piano lessons', teacher_id: '7', teacher_name: 'Current user', category: 'Music' },
+  ];
+  const completedSessions = [
+    { learner_id: '7', listing_id: '11' },
+    { learner_id: '7', listing_id: '12' },
+    { learner_id: '7', listing_id: '13' },
+    { learner_id: '8', listing_id: '11' },
+  ];
   const goals = new Map();
   let nextId = 1;
+
+  function goalRows(userId) {
+    return [...goals.values()]
+      .filter((goal) => goal.userId === userId)
+      .map((goal) => ({
+        goal_id: goal.goal_id,
+        title: goal.title,
+        status: goal.status,
+        created_at: goal.created_at,
+        target_sessions: goal.target_sessions,
+        completed_sessions: completedSessions.filter((session) =>
+          session.learner_id === userId && goal.listingIds.includes(session.listing_id)
+        ).length,
+      }));
+  }
+
+  function listingRows(goalIds) {
+    const selectedGoalIds = new Set(goalIds.map(String));
+    return [...goals.values()]
+      .filter((goal) => selectedGoalIds.has(String(goal.goal_id)))
+      .flatMap((goal) => activeListings
+        .filter((listing) => goal.listingIds.includes(listing.listing_id))
+        .map((listing) => ({ goal_id: goal.goal_id, ...listing })));
+  }
+
   const pool = {
-    async query(_sql, [userId]) {
-      return {
-        rows: [...goals.values()]
-          .filter((goal) => goal.userId === userId)
-          .map(({ goal_id, title, status, created_at, progress_percent }) => ({
-            goal_id, title, status, created_at, progress_percent,
-          })),
-      };
+    async query(sql, params = []) {
+      const statement = sql.replace(/\s+/g, ' ').trim();
+      if (statement.startsWith('SELECT g.goal_id')) {
+        return { rows: goalRows(params[0]) };
+      }
+      if (statement.startsWith('SELECT l.listing_id, l.title')) {
+        return {
+          rows: activeListings.filter((listing) => listing.teacher_id !== params[0]),
+        };
+      }
+      if (statement.startsWith('SELECT gl.goal_id, l.listing_id')) {
+        return { rows: listingRows(params[0]) };
+      }
+      throw new Error(`Unexpected SQL in test: ${statement}`);
     },
     async connect() {
       return {
         async query(sql, params = []) {
           const statement = sql.replace(/\s+/g, ' ').trim();
           if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(statement)) return { rows: [] };
+          if (statement.startsWith('SELECT l.listing_id')) {
+            return {
+              rows: activeListings.filter((listing) =>
+                params[0].includes(listing.listing_id) && listing.teacher_id !== params[1]
+              ),
+            };
+          }
           if (statement.startsWith('INSERT INTO skilltrade.learning_goals')) {
             const goal = {
               goal_id: String(nextId++),
               userId: params[0],
               title: params[1],
+              target_sessions: params[2],
               status: 'active',
               created_at: '2026-12-03T00:00:00.000Z',
-              progress_percent: 0,
+              listingIds: [],
             };
             goals.set(goal.goal_id, goal);
-            return { rows: [goal] };
+            return { rows: [{ goal_id: goal.goal_id }] };
           }
-          if (statement.startsWith('INSERT INTO skilltrade.goal_progress')) {
+          if (statement.startsWith('INSERT INTO skilltrade.learning_goal_listings')) {
             const goal = goals.get(String(params[0]));
-            if (goal) goal.progress_percent = params[1];
+            goal.listingIds = params[1];
             return { rows: [] };
           }
-          if (statement.startsWith('SELECT status FROM skilltrade.learning_goals')) {
-            const goal = goals.get(String(params[0]));
-            return { rows: goal && goal.userId === params[1] ? [{ status: goal.status }] : [] };
+          if (statement.startsWith('SELECT gl.goal_id, l.listing_id')) {
+            return { rows: listingRows(params[0]) };
           }
-          if (statement.startsWith('UPDATE skilltrade.learning_goals SET status')) {
-            const goal = goals.get(String(params[1]));
-            if (goal) goal.status = params[0];
-            return { rows: [] };
-          }
-          if (statement.startsWith('SELECT goal_id, title, status, created_at')) {
-            const goal = goals.get(String(params[0]));
-            return { rows: goal && goal.userId === params[1] ? [goal] : [] };
+          if (statement.startsWith('SELECT g.goal_id')) {
+            return { rows: goalRows(params[0]) };
           }
           if (statement.startsWith('SELECT goal_id FROM skilltrade.learning_goals')) {
             const goal = goals.get(String(params[0]));
@@ -93,33 +137,88 @@ function jsonRequest(url, method, body) {
   });
 }
 
-test('create, update, reload, and delete goals', async (t) => {
+test('goal progress counts completed learner sessions on linked listings', async (t) => {
   const baseUrl = await startServer(t);
-  const created = await jsonRequest(`${baseUrl}/api/goals`, 'POST', { title: 'Learn Spanish' });
+  const created = await jsonRequest(`${baseUrl}/api/goals`, 'POST', {
+    title: 'Practice music',
+    targetSessions: 5,
+    listingIds: ['11', '12'],
+  });
   assert.equal(created.status, 201);
   const { goal } = await created.json();
-
-  const updated = await jsonRequest(
-    `${baseUrl}/api/goals/${goal.goal_id}/progress`,
-    'POST',
-    { progressPercent: 35 }
-  );
-  assert.equal(updated.status, 200);
+  assert.equal(goal.completed_sessions, 2);
+  assert.equal(goal.target_sessions, 5);
+  assert.equal(goal.progress_percent, 40);
+  assert.deepEqual(goal.listings.map((listing) => listing.title), [
+    'Guitar lessons',
+    'Music theory',
+  ]);
 
   const loaded = await fetch(`${baseUrl}/api/goals`);
   assert.equal(loaded.status, 200);
-  assert.deepEqual((await loaded.json()).goals.map(({ title, progress_percent }) => ({
-    title,
-    progress_percent,
-  })), [{ title: 'Learn Spanish', progress_percent: 35 }]);
+  const [loadedGoal] = (await loaded.json()).goals;
+  assert.deepEqual({
+    completed_sessions: loadedGoal.completed_sessions,
+    progress_percent: loadedGoal.progress_percent,
+    listings: loadedGoal.listings.map((listing) => listing.title),
+  }, {
+    completed_sessions: 2,
+    progress_percent: 40,
+    listings: ['Guitar lessons', 'Music theory'],
+  });
 
   const deleted = await jsonRequest(`${baseUrl}/api/goals/${goal.goal_id}`, 'DELETE');
   assert.equal(deleted.status, 200);
   assert.deepEqual((await (await fetch(`${baseUrl}/api/goals`)).json()).goals, []);
 });
 
+test('goal creation rejects invalid targets and inactive listings', async (t) => {
+  const baseUrl = await startServer(t);
+  const invalidTarget = await jsonRequest(`${baseUrl}/api/goals`, 'POST', {
+    title: 'Practice music',
+    targetSessions: 0,
+    listingIds: ['11'],
+  });
+  assert.equal(invalidTarget.status, 400);
+
+  const inactiveListing = await jsonRequest(`${baseUrl}/api/goals`, 'POST', {
+    title: 'Practice music',
+    targetSessions: 3,
+    listingIds: ['99'],
+  });
+  assert.equal(inactiveListing.status, 400);
+
+  const ownListing = await jsonRequest(`${baseUrl}/api/goals`, 'POST', {
+    title: 'Practice music',
+    targetSessions: 3,
+    listingIds: ['14'],
+  });
+  assert.equal(ownListing.status, 400);
+});
+
+test('learning listings exclude listings owned by the signed-in user', async (t) => {
+  const baseUrl = await startServer(t);
+  const response = await fetch(`${baseUrl}/api/goals/listings`);
+  assert.equal(response.status, 200);
+  const listings = await response.json();
+  assert.deepEqual(listings.map((listing) => listing.listing_id), ['11', '12', '13']);
+});
+
+test('manual percentage updates are no longer available', async (t) => {
+  const baseUrl = await startServer(t);
+  const response = await jsonRequest(
+    `${baseUrl}/api/goals/1/progress`,
+    'POST',
+    { progressPercent: 35 }
+  );
+  assert.equal(response.status, 404);
+});
+
 test('goal reads require an authenticated user', async (t) => {
   const baseUrl = await startServer(t, { signedIn: false });
   const response = await fetch(`${baseUrl}/api/goals`);
   assert.equal(response.status, 401);
+
+  const listings = await fetch(`${baseUrl}/api/goals/listings`);
+  assert.equal(listings.status, 401);
 });

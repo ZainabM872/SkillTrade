@@ -26,20 +26,21 @@ export default function LearningGoals() {
   const [goals, setGoals] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
-  const [progressDrafts, setProgressDrafts] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyGoalId, setBusyGoalId] = useState(null);
   const [error, setError] = useState("");
+  const [listings, setListings] = useState([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
+  const [targetSessions, setTargetSessions] = useState("5");
+  const [selectedListingIds, setSelectedListingIds] = useState([]);
+  const [listingSearch, setListingSearch] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     goalRequest("/api/goals", { signal: controller.signal })
       .then(({ goals: savedGoals }) => {
         setGoals(savedGoals);
-        setProgressDrafts(Object.fromEntries(
-          savedGoals.map((goal) => [goal.goal_id, String(goal.progress_percent)])
-        ));
       })
       .catch((requestError) => {
         if (!controller.signal.aborted) setError(requestError.message);
@@ -47,6 +48,20 @@ export default function LearningGoals() {
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
+    goalRequest("/api/goals/listings", { signal: controller.signal })
+      .then((activeListings) => {
+        if (!Array.isArray(activeListings)) {
+          throw new Error("Could not load active listings.");
+        }
+        setListings(activeListings);
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) setError(requestError.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setListingsLoading(false);
+      });
+
     return () => controller.abort();
   }, []);
 
@@ -57,44 +72,22 @@ export default function LearningGoals() {
     try {
       const { goal } = await goalRequest("/api/goals", {
         method: "POST",
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({
+          title,
+          targetSessions: Number(targetSessions),
+          listingIds: selectedListingIds,
+        }),
       });
       setGoals((prev) => [goal, ...prev]);
-      setProgressDrafts((prev) => ({ ...prev, [goal.goal_id]: "0" }));
       setTitle("");
+      setTargetSessions("5");
+      setSelectedListingIds([]);
+      setListingSearch("");
       setShowForm(false);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function updateProgress(e, goal) {
-    e.preventDefault();
-    setBusyGoalId(goal.goal_id);
-    setError("");
-    try {
-      const { goal: updatedGoal } = await goalRequest(
-        `/api/goals/${goal.goal_id}/progress`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            progressPercent: Number(progressDrafts[goal.goal_id]),
-          }),
-        }
-      );
-      setGoals((prev) => prev.map((item) =>
-        item.goal_id === goal.goal_id ? updatedGoal : item
-      ));
-      setProgressDrafts((prev) => ({
-        ...prev,
-        [goal.goal_id]: String(updatedGoal.progress_percent),
-      }));
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusyGoalId(null);
     }
   }
 
@@ -110,6 +103,13 @@ export default function LearningGoals() {
       setBusyGoalId(null);
     }
   }
+
+  const searchTerm = listingSearch.trim().toLowerCase();
+  const matchingListings = listings.filter((listing) =>
+    `${listing.title} ${listing.teacher_name || ""} ${listing.category || ""}`
+      .toLowerCase()
+      .includes(searchTerm)
+  );
 
   return (
     <section className="goals-section">
@@ -141,7 +141,93 @@ export default function LearningGoals() {
             maxLength={160}
             required
           />
-          <button type="submit" className="goal-save-button" disabled={saving}>
+          <label htmlFor="goal-target-sessions">Sessions to complete</label>
+          <input
+            id="goal-target-sessions"
+            type="number"
+            min="1"
+            max="2147483647"
+            step="1"
+            value={targetSessions}
+            onChange={(e) => setTargetSessions(e.target.value)}
+            required
+          />
+          <label htmlFor="goal-listing-search">Search active listings</label>
+          <input
+            id="goal-listing-search"
+            type="search"
+            placeholder="Search by skill, category, or teacher"
+            value={listingSearch}
+            onChange={(e) => setListingSearch(e.target.value)}
+          />
+          <div className="goal-listing-results" aria-live="polite">
+            {listingsLoading ? (
+              <p>Loading active listings...</p>
+            ) : matchingListings.length === 0 ? (
+              <p>No active listings match your search.</p>
+            ) : (
+              <ul>
+                {matchingListings.map((listing) => {
+                  const listingId = String(listing.listing_id);
+                  const alreadyAdded = selectedListingIds.includes(listingId);
+                  return (
+                    <li key={listingId}>
+                      <span>
+                        {listing.title}
+                        {listing.category ? ` · ${listing.category}` : ""}
+                        {listing.teacher_name ? ` · ${listing.teacher_name}` : ""}
+                      </span>
+                      <button
+                        type="button"
+                        className="goal-listing-add-button"
+                        onClick={() => setSelectedListingIds((previous) =>
+                          previous.includes(listingId) ? previous : [...previous, listingId]
+                        )}
+                        disabled={alreadyAdded}
+                      >
+                        {alreadyAdded ? "Added" : "Add"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="goal-selected-listings">
+            <h3>Selected listings ({selectedListingIds.length})</h3>
+            {selectedListingIds.length === 0 ? (
+              <p>Search for and add at least one listing.</p>
+            ) : (
+              <ul>
+                {selectedListingIds.map((listingId) => {
+                  const listing = listings.find(
+                    (item) => String(item.listing_id) === listingId
+                  );
+                  if (!listing) return null;
+                  return (
+                    <li key={listingId}>
+                      <span>{listing.title}</span>
+                      <button
+                        type="button"
+                        className="goal-listing-remove-button"
+                        onClick={() => setSelectedListingIds((previous) =>
+                          previous.filter((id) => id !== listingId)
+                        )}
+                        aria-label={`Remove ${listing.title}`}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="goal-save-button"
+            disabled={saving || listingsLoading || selectedListingIds.length === 0}
+          >
             {saving ? "Creating..." : "Create Goal"}
           </button>
         </form>
@@ -185,6 +271,10 @@ export default function LearningGoals() {
                   {isComplete ? "Completed" : "In progress"}
                 </span>
                 <div className="goal-progress-info">
+                  <span>Sessions completed</span>
+                  <strong>{goal.completed_sessions} / {goal.target_sessions}</strong>
+                </div>
+                <div className="goal-progress-info">
                   <span>Progress</span>
                   <strong>{percentage}%</strong>
                 </div>
@@ -201,35 +291,9 @@ export default function LearningGoals() {
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
-
-                <form
-                  className="goal-progress-form"
-                  onSubmit={(e) => updateProgress(e, goal)}
-                >
-                  <label htmlFor={`goal-progress-${goal.goal_id}`}>
-                    Update progress (%)
-                  </label>
-                  <input
-                    id={`goal-progress-${goal.goal_id}`}
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="1"
-                    required
-                    value={progressDrafts[goal.goal_id] ?? percentage}
-                    onChange={(e) => setProgressDrafts((prev) => ({
-                      ...prev,
-                      [goal.goal_id]: e.target.value,
-                    }))}
-                  />
-                  <button
-                    type="submit"
-                    className="goal-progress-button"
-                    disabled={isBusy}
-                  >
-                    {isBusy ? "Saving..." : "Save Progress"}
-                  </button>
-                </form>
+                <p className="goal-listing-summary">
+                  Counting sessions from: {goal.listings.map((listing) => listing.title).join(", ")}
+                </p>
               </article>
             );
           })}

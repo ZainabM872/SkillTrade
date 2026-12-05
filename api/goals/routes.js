@@ -42,42 +42,70 @@ function createGoalRoutes({ pool, authenticate, isProtectedWrite }) {
     return body;
   }
 
-  // load this user's saved goals and their latest progress for the profile
-  // New change: Must also pull goal progress, counts completed sessions where the goal owner was the learner and the session’s listing is linked to the goal
-  // percentage is calculated from this. 
-  // also display if the goal is calculated or not 
+  // load each goal with its completed learner sessions and selected listings
   async function populateGoals(db, user) {
     const result = await db.query(`SELECT g.goal_id, g.title, g.status, g.created_at, g.target_sessions,
-  (SELECT count(*)::int
-   FROM skilltrade.sessions s
-   WHERE s.learner_id = g.user_id
-     AND s.status = 'completed'
-     AND EXISTS (
-       SELECT 1
-       FROM skilltrade.learning_goal_listings gl
-       WHERE gl.goal_id = g.goal_id
-         AND gl.listing_id = s.listing_id
-     )
-  ) AS completed_sessions
-FROM skilltrade.learning_goals g
-WHERE g.user_id = $1
-ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
-    return result.rows.map((goal) => {
-  const completed = Number(goal.completed_sessions);
-  const target = Number(goal.target_sessions);
+      (SELECT count(*)::int
+       FROM skilltrade.sessions s
+       WHERE s.learner_id = g.user_id
+         AND s.status = 'completed'
+         AND EXISTS (
+           SELECT 1
+           FROM skilltrade.learning_goal_listings gl
+           WHERE gl.goal_id = g.goal_id
+             AND gl.listing_id = s.listing_id
+         )
+      ) AS completed_sessions
+      FROM skilltrade.learning_goals g
+      WHERE g.user_id = $1
+      ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
+    const goalIds = result.rows.map((goal) => goal.goal_id);
+    const listingsByGoal = new Map(
+      goalIds.map((goalId) => [String(goalId), []])
+    );
 
-  return {
-    ...goal,
-    progress_percent: Math.min(100, Math.floor((completed / target) * 100)),
-    status: goal.status === "archived"
-      ? "archived"
-      : completed >= target ? "completed" : "active",
-  };
-});
+    if (goalIds.length > 0) {
+      const listingResult = await db.query(`SELECT gl.goal_id, l.listing_id, l.title
+        FROM skilltrade.learning_goal_listings gl
+        JOIN skilltrade.skill_listings l ON l.listing_id = gl.listing_id
+        WHERE gl.goal_id = ANY($1::bigint[])
+        ORDER BY gl.goal_id, l.title, l.listing_id`, [goalIds]);
+      for (const listing of listingResult.rows) {
+        listingsByGoal.get(String(listing.goal_id)).push({
+          listing_id: listing.listing_id,
+          title: listing.title,
+        });
+      }
+    }
+
+    return result.rows.map((goal) => {
+      const completed = Number(goal.completed_sessions);
+      const target = Number(goal.target_sessions);
+
+      return {
+        ...goal,
+        listings: listingsByGoal.get(String(goal.goal_id)),
+        progress_percent: Math.min(100, Math.floor((completed / target) * 100)),
+        status: goal.status === 'archived'
+          ? 'archived'
+          : completed >= target ? 'completed' : 'active',
+      };
+    });
   }
 
-  // create a goal for the signed-in user and start its progress history at 0%
-  // New change, goal creation now asks the user for target sessions and which listings they want to link their goal to 
+  async function populateLearningListings(db, user) {
+    const result = await db.query(`SELECT l.listing_id, l.title, u.name AS teacher_name, c.name AS category
+      FROM skilltrade.skill_listings l
+      JOIN skilltrade.users u ON u.user_id = l.teacher_id
+      JOIN skilltrade.categories c ON c.category_id = l.category_id
+      WHERE l.status = 'active'
+        AND u.account_status = 'active'
+        AND l.teacher_id <> $1
+      ORDER BY l.listing_id`, [user.userId]);
+    return result.rows;
+  }
+
+  // create a goal and link its selected active listings in the same transaction
   async function addGoal(client, req, user) {
   const body = await readBody(req, ['title', 'targetSessions', 'listingIds']);
 
@@ -89,7 +117,7 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
     fail(400, 'Choose a whole-number session target greater than zero.');
   }
   if (!Array.isArray(body.listingIds) || body.listingIds.length === 0
-    || body.listingIds.length > 100 || body.listingIds.some(id => !validId(id))
+    || body.listingIds.some(id => !validId(id))
     || new Set(body.listingIds).size !== body.listingIds.length) {
     fail(400, 'Choose one or more active listings for this goal.');
   }
@@ -99,9 +127,10 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
     JOIN skilltrade.users teacher ON teacher.user_id=l.teacher_id
     WHERE l.listing_id=ANY($1::bigint[]) AND l.status='active'
       AND teacher.account_status='active'
-    FOR SHARE OF l`, [body.listingIds]);
+    AND l.teacher_id <> $2
+    FOR SHARE OF l`, [body.listingIds, user.userId]);
   if (activeListings.rows.length !== body.listingIds.length) {
-    fail(400, 'One or more selected listings are no longer active. Refresh and choose again.');
+  fail(400, 'Choose active listings owned by someone else.');
   }
 
   const created = await client.query(`INSERT INTO skilltrade.learning_goals
@@ -119,36 +148,6 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
     .find(goal => goal.goal_id === goalId);
 }
 
-  // save a new percentage in the history instead of replacing the previous update
-  async function updateProgress(client, goalId, req, user) {
-    const body = await readBody(req, ['progressPercent', 'note']);
-    if (!Number.isInteger(body.progressPercent) || body.progressPercent < 0 || body.progressPercent > 100) {
-      fail(400, 'Progress must be a whole number from 0 to 100.');
-    }
-    if (body.note !== undefined
-      && (typeof body.note !== 'string' || body.note.length > 1000)) {
-      fail(400, 'Progress notes must be 1,000 characters or fewer.');
-    }
-
-    // lock and check ownership so users can only update their own goals
-    const found = await client.query(`SELECT status FROM skilltrade.learning_goals
-      WHERE goal_id=$1 AND user_id=$2 FOR UPDATE`, [goalId, user.userId]);
-    if (!found.rows.length) fail(404, 'Goal not found.');
-    if (found.rows[0].status === 'archived') fail(409, 'Archived goals cannot be updated.');
-
-    await client.query(`INSERT INTO skilltrade.goal_progress (goal_id, progress_percent, note)
-      VALUES ($1, $2, $3)`, [goalId, body.progressPercent, body.note?.trim() || null]);
-
-    // mark the goal completed at 100%, or active again if progress is lowered
-    const status = body.progressPercent === 100 ? 'completed' : 'active';
-    await client.query(`UPDATE skilltrade.learning_goals SET status=$1
-      WHERE goal_id=$2 AND user_id=$3`, [status, goalId, user.userId]);
-    const result = await client.query(`SELECT goal_id, title, status, created_at
-      FROM skilltrade.learning_goals WHERE goal_id=$1 AND user_id=$2`,
-    [goalId, user.userId]);
-    return { ...result.rows[0], progress_percent: body.progressPercent };
-  }
-
   // remove the saved progress rows first, then delete the goal they belong to
   async function deleteGoal(client, goalId, user) {
     const found = await client.query(`SELECT goal_id FROM skilltrade.learning_goals
@@ -162,15 +161,15 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
 
   // this is the handler server.js calls for each request
   return async function handleGoalRequest(req, res, pathname) {
-    const progressAction = /^\/api\/goals\/([^/]+)\/progress$/.exec(pathname);
-    const goalAction = /^\/api\/goals\/([^/]+)$/.exec(pathname);
+    const goalListingsPath = pathname === '/api/goals/listings';
+    const goalAction = goalListingsPath ? null : /^\/api\/goals\/([^/]+)$/.exec(pathname);
     // let the server try its other route handlers if this isn't a goal URL
-    if (pathname !== '/api/goals' && !progressAction && !goalAction) return false;
+    if (pathname !== '/api/goals' && !goalAction && !goalListingsPath) return false;
 
     // choose which HTTP methods are allowed for each goal URL
-    const allowedMethods = pathname === '/api/goals'
-      ? 'GET, POST'
-      : progressAction ? 'POST' : 'DELETE';
+    const allowedMethods = goalListingsPath
+      ? 'GET'
+      : pathname === '/api/goals' ? 'GET, POST' : 'DELETE';
     if (!allowedMethods.split(', ').includes(req.method)) {
       res.setHeader('Allow', allowedMethods);
       send(res, 405, { error: `Use ${allowedMethods} for this action.` });
@@ -178,7 +177,7 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
     }
 
     // pull the goal ID out of the URL and reject invalid IDs before querying the database
-    const goalId = progressAction?.[1] || goalAction?.[1];
+    const goalId = goalAction?.[1];
     if (goalId && !validId(goalId)) {
       send(res, 400, { error: 'Choose a valid goal.' });
       return true;
@@ -194,7 +193,11 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
       }
 
       if (req.method === 'GET') {
-        send(res, 200, { goals: await populateGoals(pool, user) });
+        if (goalListingsPath) {
+          send(res, 200, await populateLearningListings(pool, user));
+        } else {
+          send(res, 200, { goals: await populateGoals(pool, user) });
+        }
         return true;
       }
 
@@ -206,8 +209,6 @@ ORDER BY g.created_at DESC, g.goal_id DESC`, [user.userId]);
       // send the request to the matching action function
       if (req.method === 'POST' && pathname === '/api/goals') {
         data = { goal: await addGoal(client, req, user) };
-      } else if (progressAction) {
-        data = { goal: await updateProgress(client, goalId, req, user) };
       } else {
         await deleteGoal(client, goalId, user);
         data = { message: 'Goal deleted.' };

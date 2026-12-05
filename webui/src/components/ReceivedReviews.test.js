@@ -5,6 +5,7 @@ import Profile from '../pages/profile';
 import { useAccountSummary } from '../hooks/AccountSummary';
 jest.mock('../hooks/AccountSummary',()=>({useAccountSummary:jest.fn()}));
 jest.mock('./TeachingSkills',()=>()=>null);
+jest.mock('./LearningGoals',()=>()=>null);
 const feedback={review_id:'9',session_id:'15',rating:4,reviewer_name:'Sam',skill:'Photography',comment:'Clear explanations and useful feedback.',created_at:'2026-11-28T20:00:00Z'};
 beforeEach(()=>{
  useAccountSummary.mockReturnValue({account:{name:'Alex',role:'student',point_balance:'30',average_rating:'4',review_count:1},error:''});
